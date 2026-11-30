@@ -1,11 +1,14 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import WalletTransaction from '../models/WalletTransaction.js';
 import { getDbStatus, memoryStore } from '../db.js';
+import { JWT_SECRET } from '../config/secrets.js';
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'campus-scout-super-secret-key-2026';
+const INITIAL_WALLET_BALANCE_PAISE = 10000;
 
 export const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -42,15 +45,31 @@ router.post('/register', async (req, res) => {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
 
-      const newUser = await User.create({
-        name,
-        email: normalizedEmail,
-        password: hashedPassword,
-        campus: campus || 'RV University / Mysore Road',
-        savedListings: []
-      });
+      const session = await mongoose.startSession();
+      let newUser;
+      try {
+        await session.withTransaction(async () => {
+          [newUser] = await User.create([{
+            name,
+            email: normalizedEmail,
+            password: hashedPassword,
+            campus: campus || 'RV University / Mysore Road',
+            savedListings: [],
+            walletBalancePaise: INITIAL_WALLET_BALANCE_PAISE
+          }], { session });
+          await WalletTransaction.create([{
+            userId: newUser._id,
+            kind: 'opening_credit',
+            amountPaise: INITIAL_WALLET_BALANCE_PAISE,
+            balanceAfterPaise: INITIAL_WALLET_BALANCE_PAISE,
+            idempotencyKey: `opening:${newUser._id}`
+          }], { session });
+        });
+      } finally {
+        await session.endSession();
+      }
 
-      const token = jwt.sign({ id: newUser._id, email: newUser.email, name: newUser.name }, JWT_SECRET, {
+      const token = jwt.sign({ id: newUser._id, email: newUser.email, name: newUser.name, role: newUser.role }, JWT_SECRET, {
         expiresIn: '7d'
       });
 
@@ -62,7 +81,9 @@ router.post('/register', async (req, res) => {
           name: newUser.name,
           email: newUser.email,
           campus: newUser.campus,
-          savedListings: newUser.savedListings
+          savedListings: newUser.savedListings,
+          role: newUser.role,
+          walletBalancePaise: newUser.walletBalancePaise
         }
       });
     } else {
@@ -81,11 +102,21 @@ router.post('/register', async (req, res) => {
         email: normalizedEmail,
         password: hashedPassword,
         campus: campus || 'RV University / Mysore Road',
-        savedListings: []
+        savedListings: [],
+        role: 'student',
+        walletBalancePaise: INITIAL_WALLET_BALANCE_PAISE
       };
       memoryStore.users.push(newUser);
+      memoryStore.walletTransactions.push({
+        userId: newUser.id,
+        kind: 'opening_credit',
+        amountPaise: INITIAL_WALLET_BALANCE_PAISE,
+        balanceAfterPaise: INITIAL_WALLET_BALANCE_PAISE,
+        idempotencyKey: `opening:${newUser.id}`,
+        createdAt: new Date()
+      });
 
-      const token = jwt.sign({ id: newUser.id, email: newUser.email, name: newUser.name }, JWT_SECRET, {
+      const token = jwt.sign({ id: newUser.id, email: newUser.email, name: newUser.name, role: newUser.role }, JWT_SECRET, {
         expiresIn: '7d'
       });
 
@@ -97,7 +128,9 @@ router.post('/register', async (req, res) => {
           name: newUser.name,
           email: newUser.email,
           campus: newUser.campus,
-          savedListings: newUser.savedListings
+          savedListings: newUser.savedListings,
+          role: newUser.role,
+          walletBalancePaise: newUser.walletBalancePaise
         }
       });
     }
@@ -128,7 +161,7 @@ router.post('/login', async (req, res) => {
         return res.status(400).json({ message: 'Invalid credentials. Please check your email and password.' });
       }
 
-      const token = jwt.sign({ id: user._id, email: user.email, name: user.name }, JWT_SECRET, {
+      const token = jwt.sign({ id: user._id, email: user.email, name: user.name, role: user.role }, JWT_SECRET, {
         expiresIn: '7d'
       });
 
@@ -140,7 +173,9 @@ router.post('/login', async (req, res) => {
           name: user.name,
           email: user.email,
           campus: user.campus,
-          savedListings: user.savedListings || []
+          savedListings: user.savedListings || [],
+          role: user.role,
+          walletBalancePaise: user.walletBalancePaise
         }
       });
     } else {
@@ -154,7 +189,7 @@ router.post('/login', async (req, res) => {
         return res.status(400).json({ message: 'Invalid credentials. Please check your email and password.' });
       }
 
-      const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, {
+      const token = jwt.sign({ id: user.id, email: user.email, name: user.name, role: user.role || 'student' }, JWT_SECRET, {
         expiresIn: '7d'
       });
 
@@ -166,7 +201,9 @@ router.post('/login', async (req, res) => {
           name: user.name,
           email: user.email,
           campus: user.campus,
-          savedListings: user.savedListings || []
+          savedListings: user.savedListings || [],
+          role: user.role || 'student',
+          walletBalancePaise: user.walletBalancePaise
         }
       });
     }

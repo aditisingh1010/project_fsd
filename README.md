@@ -36,12 +36,16 @@ Campus Scout is a peer-driven guide built on **honesty**:
    - Search and swap origin/destination, inspect the ordered route diagram, compare token and smartcard fare estimates, and save journeys to an authenticated account.
    - Displays station-to-station segments and a clearly labeled distance-based duration estimate; the route is limited to stations currently recorded in the transit dataset and is not a live timetable.
    - Auto-rickshaw pooling cost-per-student calculator.
-5. **The Signature "The Catch" Reviews**:
+5. **Simulated Metro QR Tickets & Campus Scout Wallet**:
+   - Authenticated students can pay with the internal demo wallet, view their tickets, and display a backend-signed QR code; simulated tickets expire after 24 hours.
+   - Administrators can scan or manually enter QR contents to validate and redeem each ticket once.
+   - These are demonstration tickets only; they are not issued by BMRCL and are not accepted at actual Namma Metro gates.
+6. **The Signature "The Catch" Reviews**:
    - Every listing highlights honest student verdicts and downsides.
    - Interactive modal to submit peer reviews.
-6. **Community Fraud & Scam Ledger**:
+7. **Community Fraud & Scam Ledger**:
    - Active registry tracking OLX deposit fraud and phantom broker fees with an upvote verification system.
-7. **Full-Stack Authentication & Bookmarks**:
+8. **Full-Stack Authentication & Bookmarks**:
    - Express + JWT auth with bcrypt password hashing and saved bookmarks.
 
 ---
@@ -69,6 +73,16 @@ npm run server
 npm run dev
 ```
 *Open [http://localhost:5173](http://localhost:5173) in your browser.*
+
+### Metro ticket configuration and tests
+
+For persistent authentication, configure a stable server-side `JWT_SECRET` of at least 32 bytes. MongoDB-backed ticket issuance also needs a stable `METRO_TICKET_SECRET` of at least 32 bytes; keep it separate from the JWT secret and configure both in `server/.env` or the backend environment. Without configured secrets, the server uses process-only random keys; in-memory tickets, wallet balances, and authentication sessions are cleared when the backend restarts.
+
+Run the ticket API tests from the backend directory:
+```bash
+cd server
+npm test
+```
 
 ---
 

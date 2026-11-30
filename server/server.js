@@ -1,17 +1,12 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { connectDB, getDbStatus } from './db.js';
 import authRoutes from './routes/authRoutes.js';
 import listingRoutes from './routes/listingRoutes.js';
 import scamRoutes from './routes/scamRoutes.js';
 import weatherRoutes from './routes/weatherRoutes.js';
 import transitRoutes from './routes/transitRoutes.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.join(__dirname, '.env') });
+import metroTicketRoutes from './routes/metroTicketRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -20,7 +15,7 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 }));
 
 app.use(express.json());
@@ -45,6 +40,7 @@ app.use('/api/listings', listingRoutes);
 app.use('/api/scams', scamRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/transit', transitRoutes);
+app.use('/api/tickets', metroTicketRoutes);
 
 // 404 handler
 app.use((req, res) => {

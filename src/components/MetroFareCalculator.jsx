@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Train, Car, Users, ArrowRight, X, ArrowLeftRight, LoaderCircle, Ticket, CheckCircle2, Bookmark, Trash2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Train, Car, Users, ArrowRight, X, ArrowLeftRight, LoaderCircle, Ticket, Bookmark, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
@@ -42,6 +42,7 @@ function StationSelector({ label, value, stations, onChange }) {
 
 export default function MetroFareCalculator({ isOpen, onClose }) {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
   const [fromStation, setFromStation] = useState('Pattanagere');
   const [toStation, setToStation] = useState('Nadaprabhu Kempegowda Stn (Majestic)');
   const [metroResult, setMetroResult] = useState(null);
@@ -50,7 +51,12 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
   const [metroError, setMetroError] = useState('');
   const [ticketType, setTicketType] = useState('token');
   const [ticketPassengerCount, setTicketPassengerCount] = useState(1);
-  const [generatedTicket, setGeneratedTicket] = useState(null);
+  const [walletBalancePaise, setWalletBalancePaise] = useState(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [purchaseReview, setPurchaseReview] = useState(false);
+  const [purchaseKey, setPurchaseKey] = useState('');
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [ticketError, setTicketError] = useState('');
   const [savedRoutes, setSavedRoutes] = useState([]);
   const [storageMode, setStorageMode] = useState('');
   const [savedLoading, setSavedLoading] = useState(false);
@@ -80,7 +86,6 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
         if (!active) return;
         setStations(data.stations || []);
         setMetroResult(data.lookup || null);
-        setGeneratedTicket(null);
       } catch (error) {
         if (active) {
           setMetroResult(null);
@@ -95,6 +100,31 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
       active = false;
     };
   }, [isOpen, fromStation, toStation]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isOpen || !isAuthenticated) {
+      setWalletBalancePaise(null);
+      setWalletLoading(false);
+      return undefined;
+    }
+
+    setWalletLoading(true);
+    api.getMetroWallet()
+      .then(wallet => {
+        if (active) setWalletBalancePaise(wallet.balancePaise);
+      })
+      .catch(error => {
+        if (active) setTicketError(error.message || 'Unable to load Campus Scout Wallet.');
+      })
+      .finally(() => {
+        if (active) setWalletLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isAuthenticated, user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -139,6 +169,64 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
       active = false;
     };
   }, [isOpen, isAuthenticated, user?.id]);
+
+  const resetPurchaseReview = () => {
+    setPurchaseReview(false);
+    setPurchaseKey('');
+    setTicketError('');
+  };
+
+  const changeFromStation = station => {
+    resetPurchaseReview();
+    setFromStation(station);
+  };
+
+  const changeToStation = station => {
+    resetPurchaseReview();
+    setToStation(station);
+  };
+
+  const beginPaymentReview = () => {
+    setTicketError('');
+    if (purchaseKey) {
+      setPurchaseReview(true);
+      return;
+    }
+    try {
+      if (!window.crypto?.getRandomValues) {
+        throw new Error('Secure browser randomness is required to create a ticket.');
+      }
+      const bytes = new Uint8Array(24);
+      window.crypto.getRandomValues(bytes);
+      setPurchaseKey(Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(''));
+      setPurchaseReview(true);
+    } catch (error) {
+      setTicketError(error.message);
+    }
+  };
+
+  const confirmTicketPurchase = async () => {
+    if (!purchaseKey || purchaseBusy) return;
+    setPurchaseBusy(true);
+    setTicketError('');
+    try {
+      const result = await api.purchaseMetroTicket({
+        origin: fromStation,
+        destination: toStation,
+        passengerCount: ticketPassengerCount,
+        fareType: ticketType
+      }, purchaseKey);
+      setWalletBalancePaise(result.walletBalancePaise);
+      setPurchaseKey('');
+      setPurchaseReview(false);
+      onClose();
+      navigate(`/tickets/${encodeURIComponent(result.ticket.ticketId)}`);
+    } catch (error) {
+      setTicketError(error.message || 'Ticket purchase failed. Check My Tickets before retrying.');
+    } finally {
+      setPurchaseBusy(false);
+    }
+  };
 
   const saveCurrentRoute = async () => {
     if (!metroResult || saveBusy) return;
@@ -205,19 +293,19 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
           </div>
 
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 mb-4">
-            <StationSelector key={`from-${fromStation}`} label="From" value={fromStation} stations={stations} onChange={setFromStation} />
+            <StationSelector key={`from-${fromStation}`} label="From" value={fromStation} stations={stations} onChange={changeFromStation} />
             <button
               type="button"
               onClick={() => {
-                setFromStation(toStation);
-                setToStation(fromStation);
+                changeFromStation(toStation);
+                changeToStation(fromStation);
               }}
               className="mb-1 h-10 w-10 flex items-center justify-center border-2 border-ink dark:border-yell/40 rounded-full bg-yell text-ink"
               aria-label="Swap stations"
             >
               <ArrowLeftRight className="w-4 h-4" />
             </button>
-            <StationSelector key={`to-${toStation}`} label="To" value={toStation} stations={stations} onChange={setToStation} />
+            <StationSelector key={`to-${toStation}`} label="To" value={toStation} stations={stations} onChange={changeToStation} />
           </div>
 
           {isLoading && (
@@ -283,7 +371,7 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
                           <div className="mt-2 flex gap-1">
                             <button
                               type="button"
-                              onClick={() => setFromStation(station.name)}
+                              onClick={() => changeFromStation(station.name)}
                               aria-label={`Set ${station.name} as origin`}
                               className="text-[9px] px-1.5 py-1 border border-ink dark:border-yell/40 font-bold"
                             >
@@ -291,7 +379,7 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
                             </button>
                             <button
                               type="button"
-                              onClick={() => setToStation(station.name)}
+                              onClick={() => changeToStation(station.name)}
                               aria-label={`Set ${station.name} as destination`}
                               className="text-[9px] px-1.5 py-1 border border-ink dark:border-yell/40 font-bold"
                             >
@@ -319,8 +407,8 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
                       type="button"
                       key={value}
                       onClick={() => {
+                        resetPurchaseReview();
                         setTicketType(value);
-                        setGeneratedTicket(null);
                       }}
                       aria-pressed={ticketType === value}
                       className={`p-3 border-2 text-left ${ticketType === value
@@ -336,39 +424,79 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <span className="text-xs font-extrabold">Passengers</span>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.max(1, count - 1))} aria-label="Decrease passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">-</button>
+                    <button type="button" onClick={() => {
+                      resetPurchaseReview();
+                      setTicketPassengerCount(count => Math.max(1, count - 1));
+                    }} aria-label="Decrease passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">-</button>
                     <span className="w-6 text-center text-sm font-extrabold" aria-live="polite">{ticketPassengerCount}</span>
-                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.min(6, count + 1))} aria-label="Increase passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">+</button>
+                    <button type="button" onClick={() => {
+                      resetPurchaseReview();
+                      setTicketPassengerCount(count => Math.min(6, count + 1));
+                    }} aria-label="Increase passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">+</button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const unitFare = ticketType === 'token' ? metroResult.tokenFare : metroResult.smartCardFare;
-                    setGeneratedTicket({
-                      reference: `CS-${Date.now().toString().slice(-8)}`,
-                      fare: unitFare * ticketPassengerCount,
-                      type: ticketType,
-                      passengers: ticketPassengerCount
-                    });
-                  }}
-                  className="w-full py-3 bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider"
-                >
-                  Create demo trip pass
-                </button>
-                {generatedTicket && (
-                  <div className="mt-3 p-3 border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30" role="status">
-                    <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span className="text-xs font-extrabold">Demo trip pass created</span>
+                {!isAuthenticated ? (
+                  <p className="text-xs">
+                    <Link to="/login" onClick={onClose} className="font-extrabold underline">Sign in</Link>
+                    {' '}to buy a simulated ticket with your Campus Scout Wallet.
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2 mb-3 text-xs">
+                      <span className="font-bold">Campus Scout Wallet</span>
+                      <span className="font-extrabold" role="status">
+                        {walletLoading ? 'Loading…' : walletBalancePaise === null
+                          ? 'Balance unavailable'
+                          : `₹${(walletBalancePaise / 100).toFixed(2)}`}
+                      </span>
                     </div>
-                    <p className="mt-2 text-xs font-bold">{metroResult.from} → {metroResult.to}</p>
-                    <p className="text-xs mt-1 opacity-75">
-                      {generatedTicket.passengers} passenger(s) · {generatedTicket.type} · ₹{generatedTicket.fare}
-                    </p>
-                    <p className="text-[10px] mt-2 font-mono">Reference: {generatedTicket.reference}</p>
-                    <p className="text-[10px] mt-2 opacity-70">Not a valid BMRCL ticket. Purchase a valid ticket before travel.</p>
-                  </div>
+                    {!purchaseReview ? (
+                      <button
+                        type="button"
+                        onClick={beginPaymentReview}
+                        disabled={walletLoading || walletBalancePaise === null || isLoading}
+                        className="w-full py-3 bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider disabled:opacity-50"
+                      >
+                        Review simulated purchase
+                      </button>
+                    ) : (
+                      <div className="p-3 border-2 border-purple-700 bg-purple-50 dark:bg-purple-950/30">
+                        <h6 className="text-xs font-extrabold uppercase">Confirm your ticket</h6>
+                        <p className="mt-2 text-xs">{fromStation} → {toStation}</p>
+                        <p className="text-xs">{ticketPassengerCount} passenger(s) · {ticketType}</p>
+                        <p className="text-sm font-extrabold mt-1">
+                          Estimated total: ₹{(ticketPassengerCount * (ticketType === 'token' ? metroResult.tokenFare : metroResult.smartCardFare)).toFixed(2)}
+                        </p>
+                        <p className="text-[10px] mt-2 opacity-75">
+                          The server recalculates the fare before charging. This simulated ticket is not accepted at actual Namma Metro gates.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                          <button
+                            type="button"
+                            onClick={() => setPurchaseReview(false)}
+                            disabled={purchaseBusy}
+                            className="py-2 border-2 border-ink dark:border-yell/40 text-xs font-extrabold disabled:opacity-50"
+                          >
+                            Back
+                          </button>
+                          <button
+                            type="button"
+                            onClick={confirmTicketPurchase}
+                            disabled={purchaseBusy}
+                            className="py-2 bg-purple-700 text-white text-xs font-extrabold disabled:opacity-50"
+                          >
+                            {purchaseBusy ? 'Processing…' : 'Confirm simulated payment'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <Link to="/tickets" onClick={onClose} className="block mt-3 text-xs font-extrabold underline">
+                      View My Tickets
+                    </Link>
+                  </>
+                )}
+                {ticketError && (
+                  <p className="mt-3 text-xs font-bold text-red-700 dark:text-red-300" role="alert">{ticketError}</p>
                 )}
               </section>
 
@@ -409,8 +537,8 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
                               type="button"
                               className="text-left text-xs font-bold"
                               onClick={() => {
-                                setFromStation(route.fromStation);
-                                setToStation(route.toStation);
+                                changeFromStation(route.fromStation);
+                                changeToStation(route.toStation);
                               }}
                             >
                               {route.fromStation} → {route.toStation}

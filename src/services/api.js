@@ -266,6 +266,55 @@ export const api = {
     return data;
   },
 
+  async getMetroWallet() {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets/wallet`, {
+      headers: getAuthHeaders()
+    }, 10000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load Campus Scout Wallet.');
+    return data;
+  },
+
+  async purchaseMetroTicket(ticketDetails, idempotencyKey) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(ticketDetails)
+    }, 15000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Ticket purchase failed.');
+    return data;
+  },
+
+  async getMetroTickets() {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets`, {
+      headers: getAuthHeaders()
+    }, 10000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load your tickets.');
+    return data;
+  },
+
+  async getMetroTicket(ticketId) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets/${encodeURIComponent(ticketId)}`, {
+      headers: getAuthHeaders()
+    }, 10000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load this ticket.');
+    return data;
+  },
+
+  async validateMetroTicket(qrPayload) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets/verify`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ qrPayload })
+    }, 10000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Ticket validation failed.');
+    return data;
+  },
+
   async getAutoFare(distance = 2.5, shared = 3) {
     try {
       const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/auto-fare?distance=${distance}&shared=${shared}`);

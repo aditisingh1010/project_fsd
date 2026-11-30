@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import Listing from './models/Listing.js';
 import ScamReport from './models/ScamReport.js';
 import User from './models/User.js';
+import WalletTransaction from './models/WalletTransaction.js';
 import { initialListings, initialScams } from './data/seedData.js';
 
 const DEMO_EMAIL = 'scout@rvu.edu.in';
@@ -15,7 +16,9 @@ export const memoryStore = {
   users: [],
   listings: [...initialListings],
   scams: [...initialScams],
-  savedMetroRoutes: []
+  savedMetroRoutes: [],
+  metroTickets: [],
+  walletTransactions: []
 };
 
 export const connectDB = async () => {
@@ -97,13 +100,28 @@ async function ensureDemoUser() {
   if (existing) return;
 
   const hashedPassword = await bcrypt.hash(DEMO_PASSWORD, 10);
-  await User.create({
-    name: 'Demo Scout',
-    email: DEMO_EMAIL,
-    password: hashedPassword,
-    campus: 'RV University / Mysore Road',
-    savedListings: [],
-    role: 'student'
-  });
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const [user] = await User.create([{
+        name: 'Demo Scout',
+        email: DEMO_EMAIL,
+        password: hashedPassword,
+        campus: 'RV University / Mysore Road',
+        savedListings: [],
+        role: 'student',
+        walletBalancePaise: 10000
+      }], { session });
+      await WalletTransaction.create([{
+        userId: user._id,
+        kind: 'opening_credit',
+        amountPaise: 10000,
+        balanceAfterPaise: 10000,
+        idempotencyKey: `opening:${user._id}`
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
   console.log('✅ Demo scout account saved in Atlas.');
 }

@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true },
   campus: { type: String, default: 'RV University / Bengaluru' },
   savedListings: [{ type: String }],
+  walletBalancePaise: { type: Number, min: 0, default: undefined },
   role: { type: String, enum: ['student', 'verified_scout', 'admin'], default: 'student' },
   createdAt: { type: Date, default: Date.now }
 });

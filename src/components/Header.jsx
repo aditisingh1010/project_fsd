@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun, Bookmark, Menu, X, LogOut } from 'lucide-react';
+import { Moon, Sun, Bookmark, Menu, X, LogOut, Ticket } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
@@ -46,6 +46,7 @@ export default function Header({
             {weatherData ? `${Math.round(weatherData.temperature)}°` : '26°'}
           </button>
           <button className={link} onClick={onOpenTransit}>Metro</button>
+          {isAuthenticated && <Link to="/tickets" className={link}>My Tickets</Link>}
           <button className={link} onClick={onOpenScams}>Scams</button>
           <button className={link} onClick={onOpenSubmit}>Submit</button>
         </div>
@@ -71,6 +72,14 @@ export default function Header({
                   <p className="text-sm font-extrabold truncate">{user?.name}</p>
                   <p className="text-xs opacity-70 truncate">{user?.email}</p>
                   <p className="text-xs mt-1">{user?.campus || 'RV University'}</p>
+                  <Link to="/tickets" className="mt-3 w-full text-left text-sm font-extrabold inline-flex items-center gap-2">
+                    <Ticket className="w-4 h-4" /> My Tickets
+                  </Link>
+                  {user?.role === 'admin' && (
+                    <Link to="/admin/metro-tickets/verify" className="mt-2 w-full text-left text-sm font-extrabold inline-flex items-center gap-2">
+                      Verify Metro Tickets
+                    </Link>
+                  )}
                   <p className="mt-3 text-sm font-extrabold flex items-center justify-between">
                     <span className="inline-flex items-center gap-1"><Bookmark className="w-4 h-4" /> Saved</span>
                     <span>{savedListings.length}</span>
@@ -99,6 +108,8 @@ export default function Header({
         <div className="lg:hidden grid grid-cols-2 gap-2 p-3 border-t-2 border-ink dark:border-yell/40 bg-paper dark:bg-night text-ink dark:text-[#fff8ea]">
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenWeather)}>Weather</button>
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenTransit)}>Metro & auto</button>
+          {isAuthenticated && <Link to="/tickets" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">My Tickets</Link>}
+          {user?.role === 'admin' && <Link to="/admin/metro-tickets/verify" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Verify tickets</Link>}
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenScams)}>Scam ledger</button>
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenSubmit)}>Submit a place</button>
         </div>
