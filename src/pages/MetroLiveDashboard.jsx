@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Clock3, Radio, RefreshCw, Send, Train, TriangleAlert } from 'lucide-react';
+import { Radio, RefreshCw, Send, Train, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+
+import {
+  filterMetroLiveRecords,
+  getStationAlertSummary,
+  getWeatherCommuterAdvisory
+} from '../utils/metroLiveDashboard.js';
 
 const announcementCategories = [
   { value: '', label: 'All announcement categories' },
@@ -112,12 +118,106 @@ function ReportCard({ report }) {
   );
 }
 
+function DashboardEmptyState({ title, description }) {
+  return (
+    <div className="mt-4 border-2 border-dashed border-ink/25 bg-white/70 p-6 text-center dark:border-yell/30 dark:bg-[#1c0c16]">
+      <p className="text-xs font-extrabold">{title}</p>
+      <p className="mx-auto mt-2 max-w-xl text-[11px] opacity-70">{description}</p>
+    </div>
+  );
+}
+
+function StationAlertOverview({ stations, announcements, reports, selectedStation, onSelectStation }) {
+  const summary = getStationAlertSummary(stations, announcements, reports);
+
+  return (
+    <section className="mt-6 border-2 border-ink bg-white p-4 dark:border-yell/40 dark:bg-[#1c0c16]" aria-labelledby="purple-line-overview">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">Route overview</p>
+          <h2 id="purple-line-overview" className="poster mt-1 text-2xl">Purple Line stations</h2>
+          <p className="mt-1 text-[11px] opacity-70">Select a station to filter recorded announcements and approved public reports.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSelectStation('')}
+          aria-pressed={!selectedStation}
+          className={`border-2 px-3 py-2 text-[10px] font-extrabold ${!selectedStation ? 'border-purple-800 bg-purple-800 text-white' : 'border-ink dark:border-yell/40'}`}
+        >
+          All stations
+        </button>
+      </div>
+
+      {stations.length === 0 ? (
+        <DashboardEmptyState title="Station sequence unavailable" description="No station sequence was returned by the existing metro data service." />
+      ) : (
+        <ol className="mt-4 flex min-w-0 items-start overflow-x-auto pb-2" aria-label="Purple Line station sequence">
+          {summary.stations.map((item, index) => {
+            const isSelected = selectedStation === item.name;
+            const hasAlert = item.official + item.administrator + item.community > 0;
+            const ariaLabel = `${item.name}: ${item.official} official alerts, ${item.administrator} administrator notices, ${item.community} approved community reports`;
+            return (
+              <li key={item.name} className="flex w-36 shrink-0 flex-col items-center">
+                <div className="flex w-full items-center">
+                  <button
+                    type="button"
+                    onClick={() => onSelectStation(isSelected ? '' : item.name)}
+                    aria-label={ariaLabel}
+                    aria-pressed={isSelected}
+                    title={ariaLabel}
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 ${isSelected ? 'border-purple-800 bg-purple-800 text-white' : hasAlert ? 'border-purple-800 bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-100' : 'border-ink bg-white dark:border-yell/50 dark:bg-night'}`}
+                  >
+                    <span className="text-[10px] font-extrabold">{index + 1}</span>
+                  </button>
+                  {index < summary.stations.length - 1 && <span className="h-1 flex-1 bg-purple-700 dark:bg-purple-400" aria-hidden="true" />}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectStation(isSelected ? '' : item.name)}
+                  aria-pressed={isSelected}
+                  className={`mt-2 px-1 text-center text-[10px] font-extrabold leading-tight hover:underline ${isSelected ? 'text-purple-800 dark:text-purple-200' : ''}`}
+                >
+                  {item.name}
+                </button>
+                {hasAlert && (
+                  <span className="mt-1 flex flex-wrap justify-center gap-1 text-[9px] font-bold">
+                    {item.official > 0 && <span className="bg-blue-100 px-1 text-blue-900 dark:bg-blue-950 dark:text-blue-100">Official {item.official}</span>}
+                    {item.administrator > 0 && <span className="bg-amber-100 px-1 text-amber-950 dark:bg-amber-950 dark:text-amber-100">Admin {item.administrator}</span>}
+                    {item.community > 0 && <span className="bg-emerald-100 px-1 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100">Reports {item.community}</span>}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <div className="mt-3 grid gap-2 border-t border-ink/15 pt-3 sm:grid-cols-3 dark:border-yell/20">
+        {[
+          ['Official-alert stations', summary.official, 'text-blue-800 dark:text-blue-200'],
+          ['Administrator-notice stations', summary.administrator, 'text-amber-800 dark:text-amber-200'],
+          ['Unresolved community-report stations', summary.community, 'text-emerald-800 dark:text-emerald-200']
+        ].map(([label, count, color]) => (
+          <p key={label} className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase">
+            <span>{label}</span>
+            <span className={`text-base ${color}`} aria-label={`${count} ${label.toLowerCase()}`}>{count}</span>
+          </p>
+        ))}
+      </div>
+      <p className="mt-2 text-[9px] opacity-60">Counts use returned active announcements and approved public reports only. Pending, rejected and removed reports are not included.</p>
+    </section>
+  );
+}
+
 export default function MetroLiveDashboard() {
   const { isAuthenticated, user, loading: authLoading } = useAuth();
   const [station, setStation] = useState('');
   const [announcementCategory, setAnnouncementCategory] = useState('');
+  const [communityCategory, setCommunityCategory] = useState('');
+  const [activeTab, setActiveTab] = useState('official');
   const [dashboardState, setDashboardState] = useState({ key: '', data: null, error: '' });
   const [refreshing, setRefreshing] = useState(false);
+  const [weatherState, setWeatherState] = useState({ data: null, error: '' });
   const [reportForm, setReportForm] = useState({
     category: 'unexpected_delay',
     station: '',
@@ -128,7 +228,7 @@ export default function MetroLiveDashboard() {
   const [reportError, setReportError] = useState('');
   const [myReportsState, setMyReportsState] = useState({ userId: '', reports: [], error: '' });
   const userId = String(user?.id || '');
-  const dashboardKey = `${station}\u0000${announcementCategory}`;
+  const dashboardKey = 'all';
   const hasCurrentDashboard = dashboardState.key === dashboardKey;
   const dashboard = hasCurrentDashboard ? dashboardState.data : null;
   const loading = !hasCurrentDashboard;
@@ -136,7 +236,7 @@ export default function MetroLiveDashboard() {
 
   const refreshDashboard = useCallback(async () => {
     try {
-      const result = await api.getMetroLiveDashboard({ station, announcementCategory });
+      const result = await api.getMetroLiveDashboard();
       setDashboardState({ key: dashboardKey, data: result, error: '' });
     } catch (requestError) {
       setDashboardState({
@@ -145,7 +245,19 @@ export default function MetroLiveDashboard() {
         error: requestError.message || 'Unable to load current metro information.'
       });
     }
-  }, [station, announcementCategory, dashboardKey]);
+  }, []);
+
+  const refreshWeather = useCallback(async () => {
+    try {
+      const result = await api.getWeather();
+      setWeatherState({ data: result, error: '' });
+    } catch (requestError) {
+      setWeatherState({
+        data: null,
+        error: requestError.message || 'Weather information is unavailable.'
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const initialRefresh = window.setTimeout(refreshDashboard, 0);
@@ -155,6 +267,15 @@ export default function MetroLiveDashboard() {
       window.clearInterval(timer);
     };
   }, [refreshDashboard]);
+
+  useEffect(() => {
+    const initialRefresh = window.setTimeout(refreshWeather, 0);
+    const timer = window.setInterval(refreshWeather, 600000);
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(timer);
+    };
+  }, [refreshWeather]);
 
   useEffect(() => {
     let active = true;
@@ -211,9 +332,45 @@ export default function MetroLiveDashboard() {
     details: ''
   };
 
+  const announcements = dashboard?.announcements || [];
+  const reports = dashboard?.reports || [];
+  const visibleRecords = filterMetroLiveRecords({
+    announcements,
+    reports,
+    station,
+    announcementCategory,
+    reportCategory: communityCategory,
+    activeTab
+  });
+  const officialCount = filterMetroLiveRecords({
+    announcements,
+    station,
+    announcementCategory,
+    activeTab: 'official'
+  }).announcements.length;
+  const administratorCount = filterMetroLiveRecords({
+    announcements,
+    station,
+    announcementCategory,
+    activeTab: 'administrator'
+  }).announcements.length;
+  const communityCount = filterMetroLiveRecords({
+    reports,
+    station,
+    reportCategory: communityCategory,
+    activeTab: 'community'
+  }).reports.length;
+  const advisoryAnnouncements = announcements.filter(announcement => (
+    ['maintenance', 'station_closure', 'commuter_advisory'].includes(announcement.category)
+  ));
+  const verifiedDisruptions = announcements.filter(announcement => (
+    announcement.source === 'official' && announcement.category === 'service'
+  ));
+  const weatherAdvisory = getWeatherCommuterAdvisory(weatherState.data);
+
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refreshDashboard();
+    await Promise.all([refreshDashboard(), refreshWeather()]);
     setRefreshing(false);
   };
 
@@ -242,17 +399,35 @@ export default function MetroLiveDashboard() {
                 Operator-confirmed service updates, administrator notices and moderated commuter reports—kept distinct by source.
               </p>
             </div>
-            <button
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="#report-issue"
+                className="inline-flex items-center gap-2 bg-purple-800 px-3 py-2 text-xs font-extrabold text-white"
+              >
+                Report an issue
+              </a>
+              <button
               type="button"
               onClick={handleRefresh}
               disabled={refreshing}
               className="inline-flex items-center gap-2 border-2 border-ink px-3 py-2 text-xs font-extrabold dark:border-yell/40 disabled:opacity-50"
-            >
+              >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
-            </button>
+              </button>
+            </div>
           </div>
         </section>
+
+        {!loading && !error && dashboard && (
+          <StationAlertOverview
+            stations={dashboard.stations || []}
+            announcements={announcements}
+            reports={reports}
+            selectedStation={station}
+            onSelectStation={setStation}
+          />
+        )}
 
         <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
           <article className="border-2 border-ink bg-white p-5 dark:border-yell/40 dark:bg-[#1c0c16]">
@@ -292,14 +467,22 @@ export default function MetroLiveDashboard() {
             <p className="mt-3 text-[10px] opacity-70">
               {dashboard?.timetable?.note || 'No verified first- or last-train information is available.'}
             </p>
+            <p className="mt-2 border-t border-ink/15 pt-2 text-[10px] opacity-70 dark:border-yell/20">
+              {dashboard?.timetable?.source === 'official'
+                && dashboard?.timetable?.firstTrain
+                && dashboard?.timetable?.lastTrain
+                && (dashboard?.timetable?.verifiedAt || dashboard?.timetable?.updatedAt)
+                ? `Source: official · Verified ${formatTimestamp(dashboard.timetable.verifiedAt || dashboard.timetable.updatedAt)}`
+                : 'Verification: unavailable · Source: no verified timetable record'}
+            </p>
           </article>
         </section>
 
         <section className="mt-8 border-2 border-ink bg-white p-4 dark:border-yell/40 dark:bg-[#1c0c16]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-sm font-extrabold uppercase tracking-wider">Service announcements</h2>
-              <p className="mt-1 text-[11px] opacity-70">Official items appear only when supplied by a verified operator integration.</p>
+              <h2 className="text-sm font-extrabold uppercase tracking-wider">Metro updates</h2>
+              <p className="mt-1 text-[11px] opacity-70">Operator updates, administrator notices and community reports remain clearly separated.</p>
             </div>
             <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
               <label className="text-[10px] font-extrabold uppercase">
@@ -313,67 +496,181 @@ export default function MetroLiveDashboard() {
                   {(dashboard?.stations || []).map(name => <option value={name} key={name}>{name}</option>)}
                 </select>
               </label>
-              <label className="text-[10px] font-extrabold uppercase">
-                Category
-                <select
-                  value={announcementCategory}
-                  onChange={event => setAnnouncementCategory(event.target.value)}
-                  className="mt-1 block w-full min-w-48 border-2 border-ink px-2 py-2 text-xs font-bold dark:border-yell/40 dark:bg-night"
-                >
-                  {announcementCategories.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
-                </select>
-              </label>
+              {activeTab === 'community' ? (
+                <label className="text-[10px] font-extrabold uppercase">
+                  Issue category
+                  <select
+                    value={communityCategory}
+                    onChange={event => setCommunityCategory(event.target.value)}
+                    className="mt-1 block w-full min-w-48 border-2 border-ink px-2 py-2 text-xs font-bold dark:border-yell/40 dark:bg-night"
+                  >
+                    <option value="">All report categories</option>
+                    {reportCategories.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label className="text-[10px] font-extrabold uppercase">
+                  Category
+                  <select
+                    value={announcementCategory}
+                    onChange={event => setAnnouncementCategory(event.target.value)}
+                    className="mt-1 block w-full min-w-48 border-2 border-ink px-2 py-2 text-xs font-bold dark:border-yell/40 dark:bg-night"
+                  >
+                    {announcementCategories.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}
+                  </select>
+                </label>
+              )}
             </div>
           </div>
 
-          {loading && <p className="py-8 text-center text-xs font-bold" role="status">Loading metro service information…</p>}
-          {error && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-red-600 p-3 text-xs font-bold text-red-700 dark:text-red-300" role="alert">
-              <span>{error}</span>
-              <button type="button" onClick={() => refreshDashboard()} className="underline">Try again</button>
-            </div>
-          )}
-          {!loading && !error && dashboard?.announcements?.length === 0 && (
-            <div className="mt-4 border border-dashed border-ink/30 p-6 text-center dark:border-yell/30">
-              <Clock3 className="mx-auto h-6 w-6 opacity-50" />
-              <p className="mt-2 text-xs font-bold">No active announcements match these filters.</p>
-              <p className="mt-1 text-[10px] opacity-70">No official metro feed is connected; administrator announcements are shown when published.</p>
-            </div>
-          )}
-          {!loading && !error && dashboard?.announcements?.length > 0 && (
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              {dashboard.announcements.map(announcement => (
-                <AnnouncementCard key={announcement.id} announcement={announcement} />
-              ))}
-            </div>
-          )}
+          <div className="mt-5 flex flex-wrap gap-2 border-b-2 border-ink/15 pb-3 dark:border-yell/20" role="tablist" aria-label="Metro update sources">
+            {[
+              ['official', 'Official Updates', officialCount],
+              ['administrator', 'Administrator Notices', administratorCount],
+              ['community', 'Community Reports', communityCount]
+            ].map(([tab, label, count]) => (
+              <button
+                key={tab}
+                id={`metro-tab-${tab}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                aria-controls="metro-source-panel"
+                onClick={() => setActiveTab(tab)}
+                className={`border-2 px-3 py-2 text-[10px] font-extrabold ${activeTab === tab ? 'border-purple-800 bg-purple-800 text-white' : 'border-ink dark:border-yell/40'}`}
+              >
+                {label} <span className="ml-1 opacity-75">({count})</span>
+              </button>
+            ))}
+          </div>
+
+          <div id="metro-source-panel" role="tabpanel" aria-labelledby={`metro-tab-${activeTab}`} className="pt-1">
+            {loading && <p className="py-8 text-center text-xs font-bold" role="status">Loading metro service information…</p>}
+            {error && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-red-600 p-3 text-xs font-bold text-red-700 dark:text-red-300" role="alert">
+                <span>{error}</span>
+                <button type="button" onClick={() => refreshDashboard()} className="underline">Try again</button>
+              </div>
+            )}
+            {!loading && !error && activeTab !== 'community' && visibleRecords.announcements.length === 0 && (
+              <DashboardEmptyState
+                title={activeTab === 'official' ? 'No official updates match these filters' : 'No administrator notices match these filters'}
+                description={activeTab === 'official'
+                  ? dashboard?.officialFeed?.message || 'No official metro updates are available. This absence does not confirm normal service.'
+                  : 'Administrator notices appear here when published. They are not operator-confirmed.'}
+              />
+            )}
+            {!loading && !error && activeTab === 'community' && visibleRecords.reports.length === 0 && (
+              <DashboardEmptyState
+                title="No approved community reports match these filters"
+                description="Reports awaiting moderation are not public. Community reports are not official service confirmations."
+              />
+            )}
+            {!loading && !error && activeTab !== 'community' && visibleRecords.announcements.length > 0 && (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {visibleRecords.announcements.map(announcement => (
+                  <div key={announcement.id}>
+                    <AnnouncementCard announcement={announcement} />
+                    <p className="mt-1 border-l-2 border-purple-700 pl-2 text-[10px] font-bold">
+                      {announcement.source === 'official'
+                        ? 'Official-source update'
+                        : 'Administrator-managed notice · not an official service confirmation'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!loading && !error && activeTab === 'community' && visibleRecords.reports.length > 0 && (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {visibleRecords.reports.map(report => (
+                  <div key={report.id}>
+                    <ReportCard report={report} />
+                    <p className="mt-1 border-l-2 border-emerald-700 pl-2 text-[10px] font-bold">
+                      {report.isVerified ? 'Administrator-verified community report · not official' : 'Community-submitted · not independently verified'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <p className="mt-3 text-right text-[10px] opacity-60">
             Dashboard refreshed {formatTimestamp(dashboard?.refreshedAt)}
           </p>
         </section>
 
-        <section className="mt-8">
-          <div className="mb-3 flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-600" />
+        <section className="mt-8 border-2 border-ink bg-white p-4 dark:border-yell/40 dark:bg-[#1c0c16]">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-extrabold uppercase tracking-wider">Community disruption reports</h2>
-              <p className="mt-1 text-[11px] opacity-70">Only approved reports are public. Community reports are not official service confirmations.</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">Plan your commute</p>
+              <h2 className="poster mt-1 text-2xl">Commuter advisories</h2>
+              <p className="mt-1 text-[11px] opacity-70">Planned works, station notices and verified reports, with weather kept separate from metro operations.</p>
             </div>
           </div>
-          {loading ? (
-            <p className="py-6 text-center text-xs font-bold" role="status">Loading approved reports…</p>
-          ) : !error && dashboard?.reports?.length === 0 ? (
-            <p className="border border-dashed border-ink/30 p-6 text-center text-xs opacity-70 dark:border-yell/30">
-              No approved community reports match this station.
-            </p>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {dashboard?.reports?.map(report => <ReportCard key={report.id} report={report} />)}
+
+          <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            <article className="border border-ink/20 p-4 dark:border-yell/30">
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider">Weather near campus</h3>
+              {weatherAdvisory ? (
+                <>
+                  <p className="mt-2 text-sm font-extrabold">
+                    {weatherAdvisory.warning ? `Weather caution: ${weatherAdvisory.condition}` : `Current reading: ${weatherAdvisory.condition}`}
+                  </p>
+                  <p className="mt-1 text-[10px] opacity-70">
+                    Open-Meteo · {weatherAdvisory.source === 'cache' ? 'cached reading' : weatherAdvisory.source === 'direct-client' ? 'direct client reading' : 'live reading'}
+                    {weatherAdvisory.updatedAt ? ` · Updated ${formatTimestamp(weatherAdvisory.updatedAt)}` : ''}
+                  </p>
+                  <p className="mt-2 text-[11px]">
+                    {weatherAdvisory.warning
+                      ? 'Consider allowing extra time and taking suitable precautions for the reported conditions.'
+                      : 'The available reading does not indicate a weather-related commuting warning.'}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-[11px] opacity-70" role={weatherState.error ? 'alert' : 'status'}>
+                  {weatherState.error || 'No verified weather reading is available, so a weather warning cannot be assessed.'}
+                </p>
+              )}
+            </article>
+
+            <div className="border border-ink/20 p-4 dark:border-yell/30">
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider">Recorded metro advisories</h3>
+              {loading ? (
+                <p className="mt-3 text-xs" role="status">Loading recorded advisories…</p>
+              ) : advisoryAnnouncements.length === 0 && verifiedDisruptions.length === 0 ? (
+                <p className="mt-3 text-[11px] opacity-70">No active maintenance, closure or commuter advisory records were returned. This is not a confirmation that no service issues exist.</p>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  {[...advisoryAnnouncements, ...verifiedDisruptions].map(announcement => (
+                    <div key={announcement.id}>
+                      <AnnouncementCard announcement={announcement} />
+                      <p className="mt-1 text-[10px] font-bold">
+                        {announcement.source === 'official' ? 'Official-source record' : 'Administrator-managed · not official'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {reports.some(report => report.status === 'approved' && report.isVerified && report.category === 'station_access') && (
+            <div className="mt-3 border-l-4 border-emerald-700 bg-emerald-50 p-3 dark:bg-emerald-950/30">
+              <p className="text-[10px] font-extrabold uppercase">Verified community accessibility reports</p>
+              <div className="mt-2 grid gap-3 md:grid-cols-2">
+                {reports
+                  .filter(report => report.status === 'approved' && report.isVerified && report.category === 'station_access')
+                  .map(report => (
+                    <div key={report.id}>
+                      <ReportCard report={report} />
+                      <p className="mt-1 text-[10px] font-bold">Administrator-verified community report · not official</p>
+                    </div>
+                  ))}
+              </div>
             </div>
           )}
         </section>
 
-        <section className="mt-8 grid gap-5 lg:grid-cols-[1fr_0.9fr]">
+        <section id="report-issue" className="mt-8 grid gap-5 lg:grid-cols-[1fr_0.9fr]">
           <article className="border-2 border-ink bg-white p-5 dark:border-yell/40 dark:bg-[#1c0c16]">
             <div className="flex items-start gap-3">
               <TriangleAlert className="mt-0.5 h-5 w-5 text-purple-700 dark:text-purple-300" />
