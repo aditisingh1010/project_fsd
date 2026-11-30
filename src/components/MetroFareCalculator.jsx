@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Train, Car, Users, ArrowRight, X } from 'lucide-react';
+import { Train, Car, Users, ArrowRight, X, ArrowLeftRight, LoaderCircle, RefreshCw, Ticket, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api.js';
 
 export default function MetroFareCalculator({ isOpen, onClose }) {
@@ -7,25 +7,41 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
   const [toStation, setToStation] = useState('Nadaprabhu Kempegowda Stn (Majestic)');
   const [metroResult, setMetroResult] = useState(null);
   const [stations, setStations] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [metroError, setMetroError] = useState('');
+  const [liveStatus, setLiveStatus] = useState(null);
+  const [ticketType, setTicketType] = useState('token');
+  const [ticketPassengerCount, setTicketPassengerCount] = useState(1);
+  const [generatedTicket, setGeneratedTicket] = useState(null);
 
   // Auto split calculator
   const [autoDistance, setAutoDistance] = useState(3.5);
-  const [passengerCount, setPassengerCount] = useState(3);
+  const [autoPassengerCount, setAutoPassengerCount] = useState(3);
   const [autoResult, setAutoResult] = useState(null);
 
   useEffect(() => {
     async function loadData() {
-      const data = await api.getMetroInfo(fromStation, toStation);
-      setStations(data.stations || []);
-      setMetroResult(data.lookup);
+      setIsLoading(true);
+      setMetroError('');
+      try {
+        const data = await api.getMetroInfo(fromStation, toStation);
+        setStations(data.stations || []);
+        setMetroResult(data.lookup || null);
+        setLiveStatus(data.liveStatus || null);
+        setGeneratedTicket(null);
 
-      const auto = await api.getAutoFare(autoDistance, passengerCount);
-      setAutoResult(auto);
+        const auto = await api.getAutoFare(autoDistance, autoPassengerCount);
+        setAutoResult(auto);
+      } catch (error) {
+        setMetroError(error.message || 'Unable to calculate this route.');
+      } finally {
+        setIsLoading(false);
+      }
     }
     if (isOpen) {
       loadData();
     }
-  }, [isOpen, fromStation, toStation, autoDistance, passengerCount]);
+  }, [isOpen, fromStation, toStation, autoDistance, autoPassengerCount]);
 
   if (!isOpen) return null;
 
@@ -57,7 +73,90 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
             <h4 className="text-xs font-extrabold uppercase tracking-wider">
               Namma Metro, Purple Line
             </h4>
+            {liveStatus && (
+              <button
+                type="button"
+                onClick={() => setLiveStatus({ ...liveStatus, updatedAt: new Date().toISOString() })}
+                className="ml-auto flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Live
+              </button>
+            )}
           </div>
+
+          {!isLoading && !metroError && metroResult && (
+            <div className="p-4 border-2 border-ink dark:border-yell/40 mb-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Ticket className="w-4 h-4" />
+                <h4 className="text-xs font-extrabold uppercase tracking-wider">Plan your ticket</h4>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {[
+                  ['token', 'Token', metroResult.tokenFare],
+                  ['smartcard', 'Smartcard / NCMC', metroResult.smartCardFare]
+                ].map(([value, label, fare]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    onClick={() => {
+                      setTicketType(value);
+                      setGeneratedTicket(null);
+                    }}
+                    className={`p-3 border-2 text-left ${ticketType === value
+                      ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/30'
+                      : 'border-slate-300 dark:border-slate-700'}`}
+                  >
+                    <span className="block text-[11px] font-extrabold">{label}</span>
+                    <span className="poster text-2xl">₹{fare}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <span className="text-xs font-extrabold">Passengers</span>
+                <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.max(1, count - 1))} className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">-</button>
+                    <span className="w-6 text-center text-sm font-extrabold">{ticketPassengerCount}</span>
+                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.min(6, count + 1))} className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">+</button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const unitFare = ticketType === 'token' ? metroResult.tokenFare : metroResult.smartCardFare;
+                  setGeneratedTicket({
+                    reference: `CS-${Date.now().toString().slice(-8)}`,
+                    fare: unitFare * ticketPassengerCount,
+                    type: ticketType,
+                    passengers: ticketPassengerCount
+                  });
+                }}
+                className="w-full py-3 bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider"
+              >
+                Create trip pass
+              </button>
+
+              {generatedTicket && (
+                <div className="mt-3 p-3 border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30">
+                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span className="text-xs font-extrabold">Trip pass created</span>
+                  </div>
+                  <p className="mt-2 text-xs font-bold">
+                    {metroResult.from} → {metroResult.to}
+                  </p>
+                  <p className="text-xs mt-1 opacity-75">
+                    {generatedTicket.passengers} passenger(s) · {generatedTicket.type} · ₹{generatedTicket.fare}
+                  </p>
+                  <p className="text-[10px] mt-2 font-mono">Ref: {generatedTicket.reference}</p>
+                  <p className="text-[10px] mt-2 opacity-70">Demo pass only — purchase a valid BMRCL ticket before travel.</p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <div>
@@ -73,6 +172,18 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
               </select>
             </div>
 
+            <button
+              type="button"
+              onClick={() => {
+                setFromStation(toStation);
+                setToStation(fromStation);
+              }}
+              className="hidden sm:flex absolute ml-[calc(50%-24px)] mt-7 h-10 w-10 items-center justify-center border-2 border-ink dark:border-yell/40 rounded-full bg-yell text-ink"
+              aria-label="Swap stations"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+            </button>
+
             <div>
               <label className="block text-[11px] font-extrabold uppercase mb-1">To</label>
               <select
@@ -87,7 +198,20 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
             </div>
           </div>
 
-          {metroResult && (
+          {isLoading && (
+            <div className="p-3 border-2 border-ink dark:border-yell/40 flex items-center gap-2">
+              <LoaderCircle className="w-4 h-4 animate-spin" />
+              <span className="text-xs font-bold">Calculating route...</span>
+            </div>
+          )}
+
+          {!isLoading && metroError && (
+            <div className="p-3 border-2 border-red-600 text-red-700 dark:text-red-300 text-xs font-bold">
+              {metroError}
+            </div>
+          )}
+
+          {!isLoading && !metroError && metroResult && (
             <div className="p-3 border-2 border-ink dark:border-yell/40 flex items-center justify-between gap-3 bg-white dark:bg-[#1c0c16]">
               <div>
                 <p className="text-xs font-extrabold">
@@ -136,14 +260,14 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
             </div>
             <div>
               <label className="flex items-center gap-1 text-[11px] font-extrabold uppercase mb-1">
-                <Users className="w-3.5 h-3.5" /> {passengerCount} students
+                <Users className="w-3.5 h-3.5" /> {autoPassengerCount} students
               </label>
               <input
                 type="range"
                 min="1"
                 max="4"
-                value={passengerCount}
-                onChange={(e) => setPassengerCount(Number(e.target.value))}
+                value={autoPassengerCount}
+                onChange={(e) => setAutoPassengerCount(Number(e.target.value))}
                 className="w-full cursor-pointer"
               />
             </div>

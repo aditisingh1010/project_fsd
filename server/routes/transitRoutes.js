@@ -22,7 +22,7 @@ const calculateMetroFare = (startStation, destStation) => {
   const dest = purpleLineStations.find(s => s.name.toLowerCase() === destStation.toLowerCase());
 
   if (!start || !dest) {
-    return { fare: 25, tokenFare: 30, discount: '5% with Smart Card / NCMC' };
+    return null;
   }
 
   const dist = Math.abs(dest.distanceKm - start.distanceKm);
@@ -65,9 +65,19 @@ const calculateAutoFare = (distanceKm, sharedPassCount = 1) => {
 router.get('/metro', (req, res) => {
   const { from = 'Pattanagere', to = 'Nadaprabhu Kempegowda Stn (Majestic)' } = req.query;
   const fareResult = calculateMetroFare(from, to);
+
+  if (!fareResult) {
+    return res.status(400).json({ message: 'Choose two valid Purple Line stations.' });
+  }
+
   res.json({
     stations: purpleLineStations,
-    lookup: fareResult
+    lookup: fareResult,
+    liveStatus: {
+      service: 'operating',
+      label: 'Fare and route service online',
+      updatedAt: new Date().toISOString()
+    }
   });
 });
 
