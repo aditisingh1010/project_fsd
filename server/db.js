@@ -14,7 +14,8 @@ let isMongoConnected = false;
 export const memoryStore = {
   users: [],
   listings: [...initialListings],
-  scams: [...initialScams]
+  scams: [...initialScams],
+  savedMetroRoutes: []
 };
 
 export const connectDB = async () => {

@@ -1,18 +1,62 @@
 import { useState, useEffect } from 'react';
-import { Train, Car, Users, ArrowRight, X, ArrowLeftRight, LoaderCircle, RefreshCw, Ticket, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Train, Car, Users, ArrowRight, X, ArrowLeftRight, LoaderCircle, Ticket, CheckCircle2, Bookmark, Trash2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
+function StationSelector({ label, value, stations, onChange }) {
+  const [query, setQuery] = useState('');
+  const matches = stations.filter(station => station.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const options = matches.some(station => station.name === value)
+    ? matches
+    : [...stations.filter(station => station.name === value), ...matches];
+
+  return (
+    <div>
+      <label className="block text-[11px] font-extrabold uppercase mb-1">{label}</label>
+      <input
+        type="search"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        placeholder="Search stations"
+        aria-label={`Search ${label.toLowerCase()} stations`}
+        className="w-full text-xs py-2 px-2 mb-2"
+      />
+      <select
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        aria-label={label}
+        className="w-full text-xs font-extrabold py-2 px-2"
+      >
+        {options.map(station => (
+          <option key={station.name} value={station.name}>{station.name}</option>
+        ))}
+        {options.length === 0 && <option value={value}>{value}</option>}
+      </select>
+      {query && matches.length === 0 && (
+        <p className="text-[11px] mt-1 text-red-700 dark:text-red-300">No stations match that search.</p>
+      )}
+    </div>
+  );
+}
+
 export default function MetroFareCalculator({ isOpen, onClose }) {
+  const { isAuthenticated, user } = useAuth();
   const [fromStation, setFromStation] = useState('Pattanagere');
   const [toStation, setToStation] = useState('Nadaprabhu Kempegowda Stn (Majestic)');
   const [metroResult, setMetroResult] = useState(null);
   const [stations, setStations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [metroError, setMetroError] = useState('');
-  const [liveStatus, setLiveStatus] = useState(null);
   const [ticketType, setTicketType] = useState('token');
   const [ticketPassengerCount, setTicketPassengerCount] = useState(1);
   const [generatedTicket, setGeneratedTicket] = useState(null);
+  const [savedRoutes, setSavedRoutes] = useState([]);
+  const [storageMode, setStorageMode] = useState('');
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [savedError, setSavedError] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveBusy, setSaveBusy] = useState(false);
 
   // Auto split calculator
   const [autoDistance, setAutoDistance] = useState(3.5);
@@ -20,35 +64,122 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
   const [autoResult, setAutoResult] = useState(null);
 
   useEffect(() => {
-    async function loadData() {
+    let active = true;
+    async function loadRoute() {
+      if (fromStation === toStation) {
+        setIsLoading(false);
+        setMetroResult(null);
+        setMetroError('Origin and destination must be different stations.');
+        return;
+      }
+
       setIsLoading(true);
       setMetroError('');
       try {
         const data = await api.getMetroInfo(fromStation, toStation);
+        if (!active) return;
         setStations(data.stations || []);
         setMetroResult(data.lookup || null);
-        setLiveStatus(data.liveStatus || null);
         setGeneratedTicket(null);
-
-        const auto = await api.getAutoFare(autoDistance, autoPassengerCount);
-        setAutoResult(auto);
       } catch (error) {
-        setMetroError(error.message || 'Unable to calculate this route.');
+        if (active) {
+          setMetroResult(null);
+          setMetroError(error.message || 'Unable to calculate this route.');
+        }
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
-    if (isOpen) {
-      loadData();
+    if (isOpen) loadRoute();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, fromStation, toStation]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isOpen) return undefined;
+    api.getAutoFare(autoDistance, autoPassengerCount)
+      .then(result => {
+        if (active) setAutoResult(result);
+      })
+      .catch(error => {
+        if (active) setAutoResult(null);
+        console.error('Auto fare calculation failed:', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, autoDistance, autoPassengerCount]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isOpen || !isAuthenticated) return undefined;
+    Promise.resolve()
+      .then(() => {
+        if (!active) return undefined;
+        setSavedRoutes([]);
+        setSavedError('');
+        setSavedLoading(true);
+        return api.getSavedMetroRoutes();
+      })
+      .then(routes => {
+        if (active && routes) {
+          setSavedRoutes(routes.routes);
+          setStorageMode(routes.storageMode);
+        }
+      })
+      .catch(error => {
+        if (active) setSavedError(error.message || 'Unable to load saved journeys.');
+      })
+      .finally(() => {
+        if (active) setSavedLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isAuthenticated, user?.id]);
+
+  const saveCurrentRoute = async () => {
+    if (!metroResult || saveBusy) return;
+    setSaveBusy(true);
+    setSavedError('');
+    setSaveMessage('');
+    try {
+      const saved = await api.saveMetroRoute(fromStation, toStation);
+      setSavedRoutes(routes => [saved, ...routes]);
+      setStorageMode(saved.storageMode);
+      setSaveMessage(saved.storageMode === 'memory'
+        ? 'Saved temporarily in local memory; it will be cleared when the backend restarts.'
+        : 'Journey saved to your account.');
+    } catch (error) {
+      setSavedError(error.message || 'Unable to save this journey.');
+    } finally {
+      setSaveBusy(false);
     }
-  }, [isOpen, fromStation, toStation, autoDistance, autoPassengerCount]);
+  };
+
+  const removeSavedRoute = async (routeId) => {
+    setSavedError('');
+    setSaveMessage('');
+    try {
+      await api.deleteSavedMetroRoute(routeId);
+      setSavedRoutes(routes => routes.filter(route => route.id !== routeId));
+      setSaveMessage('Saved journey removed.');
+    } catch (error) {
+      setSavedError(error.message || 'Unable to remove this journey.');
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70" onClick={onClose}>
       <div
-        className="w-full max-w-xl glass-card p-6 relative max-h-[90vh] overflow-y-auto text-ink dark:text-[#fff8ea]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transit-planner-title"
+        className="w-full max-w-3xl glass-card p-6 relative max-h-[90vh] overflow-y-auto text-ink dark:text-[#fff8ea]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -60,11 +191,9 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
         </button>
 
         <p className="sticker inline-block mb-3">MYSORE ROAD</p>
-        <h3 className="poster text-4xl pr-10">
-          Purple Line & the auto
-        </h3>
+        <h3 id="transit-planner-title" className="poster text-4xl pr-10">Purple Line journey planner</h3>
         <p className="text-xs font-semibold mt-2 mb-6 opacity-80">
-          Token, smartcard, then how the meter splits between you.
+          Find your route, compare fares, and save journeys. Travel times are estimates, not live BMRCL timings.
         </p>
 
         <div className="p-4 border-2 border-ink dark:border-yell/40 mb-5 bg-paper dark:bg-night">
@@ -73,129 +202,22 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
             <h4 className="text-xs font-extrabold uppercase tracking-wider">
               Namma Metro, Purple Line
             </h4>
-            {liveStatus && (
-              <button
-                type="button"
-                onClick={() => setLiveStatus({ ...liveStatus, updatedAt: new Date().toISOString() })}
-                className="ml-auto flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
-              >
-                <RefreshCw className="w-3 h-3" />
-                Live
-              </button>
-            )}
           </div>
 
-          {!isLoading && !metroError && metroResult && (
-            <div className="p-4 border-2 border-ink dark:border-yell/40 mb-5">
-              <div className="flex items-center gap-2 mb-3">
-                <Ticket className="w-4 h-4" />
-                <h4 className="text-xs font-extrabold uppercase tracking-wider">Plan your ticket</h4>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                {[
-                  ['token', 'Token', metroResult.tokenFare],
-                  ['smartcard', 'Smartcard / NCMC', metroResult.smartCardFare]
-                ].map(([value, label, fare]) => (
-                  <button
-                    type="button"
-                    key={value}
-                    onClick={() => {
-                      setTicketType(value);
-                      setGeneratedTicket(null);
-                    }}
-                    className={`p-3 border-2 text-left ${ticketType === value
-                      ? 'border-purple-600 bg-purple-50 dark:bg-purple-950/30'
-                      : 'border-slate-300 dark:border-slate-700'}`}
-                  >
-                    <span className="block text-[11px] font-extrabold">{label}</span>
-                    <span className="poster text-2xl">₹{fare}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 mb-3">
-                <span className="text-xs font-extrabold">Passengers</span>
-                <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.max(1, count - 1))} className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">-</button>
-                    <span className="w-6 text-center text-sm font-extrabold">{ticketPassengerCount}</span>
-                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.min(6, count + 1))} className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">+</button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const unitFare = ticketType === 'token' ? metroResult.tokenFare : metroResult.smartCardFare;
-                  setGeneratedTicket({
-                    reference: `CS-${Date.now().toString().slice(-8)}`,
-                    fare: unitFare * ticketPassengerCount,
-                    type: ticketType,
-                    passengers: ticketPassengerCount
-                  });
-                }}
-                className="w-full py-3 bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider"
-              >
-                Create trip pass
-              </button>
-
-              {generatedTicket && (
-                <div className="mt-3 p-3 border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30">
-                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span className="text-xs font-extrabold">Trip pass created</span>
-                  </div>
-                  <p className="mt-2 text-xs font-bold">
-                    {metroResult.from} → {metroResult.to}
-                  </p>
-                  <p className="text-xs mt-1 opacity-75">
-                    {generatedTicket.passengers} passenger(s) · {generatedTicket.type} · ₹{generatedTicket.fare}
-                  </p>
-                  <p className="text-[10px] mt-2 font-mono">Ref: {generatedTicket.reference}</p>
-                  <p className="text-[10px] mt-2 opacity-70">Demo pass only — purchase a valid BMRCL ticket before travel.</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <div>
-              <label className="block text-[11px] font-extrabold uppercase mb-1">From</label>
-              <select
-                value={fromStation}
-                onChange={(e) => setFromStation(e.target.value)}
-                className="w-full text-xs font-extrabold py-2 px-2"
-              >
-                {stations.map(s => (
-                  <option key={s.name} value={s.name}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-
+          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 mb-4">
+            <StationSelector key={`from-${fromStation}`} label="From" value={fromStation} stations={stations} onChange={setFromStation} />
             <button
               type="button"
               onClick={() => {
                 setFromStation(toStation);
                 setToStation(fromStation);
               }}
-              className="hidden sm:flex absolute ml-[calc(50%-24px)] mt-7 h-10 w-10 items-center justify-center border-2 border-ink dark:border-yell/40 rounded-full bg-yell text-ink"
+              className="mb-1 h-10 w-10 flex items-center justify-center border-2 border-ink dark:border-yell/40 rounded-full bg-yell text-ink"
               aria-label="Swap stations"
             >
               <ArrowLeftRight className="w-4 h-4" />
             </button>
-
-            <div>
-              <label className="block text-[11px] font-extrabold uppercase mb-1">To</label>
-              <select
-                value={toStation}
-                onChange={(e) => setToStation(e.target.value)}
-                className="w-full text-xs font-extrabold py-2 px-2"
-              >
-                {stations.map(s => (
-                  <option key={s.name} value={s.name}>{s.name}</option>
-                ))}
-              </select>
-            </div>
+            <StationSelector key={`to-${toStation}`} label="To" value={toStation} stations={stations} onChange={setToStation} />
           </div>
 
           {isLoading && (
@@ -212,22 +234,207 @@ export default function MetroFareCalculator({ isOpen, onClose }) {
           )}
 
           {!isLoading && !metroError && metroResult && (
-            <div className="p-3 border-2 border-ink dark:border-yell/40 flex items-center justify-between gap-3 bg-white dark:bg-[#1c0c16]">
-              <div>
-                <p className="text-xs font-extrabold">
-                  {metroResult.from} <ArrowRight className="w-3 h-3 inline mx-1" /> {metroResult.to}
-                </p>
-                <p className="text-xs mt-1 opacity-70">
-                  {metroResult.distanceKm} km · {metroResult.estimatedTravelTime}
-                </p>
+            <div className="space-y-4">
+              <div className="p-3 border-2 border-ink dark:border-yell/40 flex items-center justify-between gap-3 bg-white dark:bg-[#1c0c16]">
+                <div>
+                  <p className="text-xs font-extrabold">
+                    {metroResult.from} <ArrowRight className="w-3 h-3 inline mx-1" /> {metroResult.to}
+                  </p>
+                  <p className="text-xs mt-1 opacity-70">
+                    {metroResult.distanceKm} km · {metroResult.stationCount} known station segments
+                  </p>
+                  <p className="text-xs mt-1 font-bold">{metroResult.estimatedTravelTime} estimated</p>
+                  <p className="text-[10px] mt-1 opacity-70">{metroResult.durationNote}</p>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="poster text-4xl">₹{metroResult.tokenFare}</span>
-                <span className="block text-[11px] font-extrabold">token</span>
-                <span className="block text-[11px] font-extrabold mt-1 bg-yell text-ink px-1">
-                  ₹{metroResult.smartCardFare} smartcard
-                </span>
-              </div>
+
+              <section aria-labelledby="metro-stops-heading" className="border-2 border-purple-700/40 bg-white dark:bg-[#1c0c16] p-3">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <h5 id="metro-stops-heading" className="text-xs font-extrabold uppercase">Journey stations</h5>
+                  <span className="text-[10px] font-bold text-purple-800 dark:text-purple-300">
+                    {metroResult.stations.length} recorded stops
+                  </span>
+                </div>
+                <p className="text-[10px] mt-1 opacity-70">{metroResult.dataNote}</p>
+                <ol className="flex items-start overflow-x-auto py-4" aria-label="Purple Line route diagram" tabIndex={0}>
+                  {metroResult.stations.map((station, index) => {
+                    const isOrigin = index === 0;
+                    const isDestination = index === metroResult.stations.length - 1;
+                    return (
+                      <li key={station.name} className="flex shrink-0">
+                        <div className="w-36">
+                          <div className="flex items-center">
+                            <span
+                              className={`h-5 w-5 shrink-0 rounded-full border-4 ${
+                                isOrigin || isDestination
+                                  ? 'border-purple-800 bg-yell'
+                                  : 'border-purple-700 bg-white dark:bg-night'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {index < metroResult.stations.length - 1 && (
+                              <span className="h-1 w-[7.25rem] bg-purple-700" aria-hidden="true" />
+                            )}
+                          </div>
+                          <p className="mt-2 text-[11px] leading-tight font-extrabold">{station.name}</p>
+                          <p className="text-[10px] mt-1 text-purple-800 dark:text-purple-300 font-bold">
+                            {isOrigin ? 'ORIGIN' : isDestination ? 'DESTINATION' : 'INTERMEDIATE'}
+                          </p>
+                          <div className="mt-2 flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setFromStation(station.name)}
+                              aria-label={`Set ${station.name} as origin`}
+                              className="text-[9px] px-1.5 py-1 border border-ink dark:border-yell/40 font-bold"
+                            >
+                              From
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setToStation(station.name)}
+                              aria-label={`Set ${station.name} as destination`}
+                              className="text-[9px] px-1.5 py-1 border border-ink dark:border-yell/40 font-bold"
+                            >
+                              To
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+
+              <section className="p-4 border-2 border-ink dark:border-yell/40">
+                <div className="flex items-center gap-2 mb-3">
+                  <Ticket className="w-4 h-4" />
+                  <h5 className="text-xs font-extrabold uppercase tracking-wider">Fare comparison</h5>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                  {[
+                    ['token', 'Token', metroResult.tokenFare],
+                    ['smartcard', 'Smartcard / NCMC', metroResult.smartCardFare]
+                  ].map(([value, label, fare]) => (
+                    <button
+                      type="button"
+                      key={value}
+                      onClick={() => {
+                        setTicketType(value);
+                        setGeneratedTicket(null);
+                      }}
+                      aria-pressed={ticketType === value}
+                      className={`p-3 border-2 text-left ${ticketType === value
+                        ? 'border-purple-700 bg-purple-50 dark:bg-purple-950/30'
+                        : 'border-slate-300 dark:border-slate-700'}`}
+                    >
+                      <span className="block text-[11px] font-extrabold">{label} · each</span>
+                      <span className="poster text-2xl">₹{fare}</span>
+                      <span className="block text-[10px] mt-1">Group total: ₹{fare * ticketPassengerCount}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <span className="text-xs font-extrabold">Passengers</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.max(1, count - 1))} aria-label="Decrease passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">-</button>
+                    <span className="w-6 text-center text-sm font-extrabold" aria-live="polite">{ticketPassengerCount}</span>
+                    <button type="button" onClick={() => setTicketPassengerCount(count => Math.min(6, count + 1))} aria-label="Increase passengers" className="h-8 w-8 border-2 border-ink dark:border-yell/40 font-extrabold">+</button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const unitFare = ticketType === 'token' ? metroResult.tokenFare : metroResult.smartCardFare;
+                    setGeneratedTicket({
+                      reference: `CS-${Date.now().toString().slice(-8)}`,
+                      fare: unitFare * ticketPassengerCount,
+                      type: ticketType,
+                      passengers: ticketPassengerCount
+                    });
+                  }}
+                  className="w-full py-3 bg-purple-700 text-white font-extrabold text-xs uppercase tracking-wider"
+                >
+                  Create demo trip pass
+                </button>
+                {generatedTicket && (
+                  <div className="mt-3 p-3 border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30" role="status">
+                    <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span className="text-xs font-extrabold">Demo trip pass created</span>
+                    </div>
+                    <p className="mt-2 text-xs font-bold">{metroResult.from} → {metroResult.to}</p>
+                    <p className="text-xs mt-1 opacity-75">
+                      {generatedTicket.passengers} passenger(s) · {generatedTicket.type} · ₹{generatedTicket.fare}
+                    </p>
+                    <p className="text-[10px] mt-2 font-mono">Reference: {generatedTicket.reference}</p>
+                    <p className="text-[10px] mt-2 opacity-70">Not a valid BMRCL ticket. Purchase a valid ticket before travel.</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="p-4 border-2 border-ink dark:border-yell/40">
+                <div className="flex items-center gap-2 mb-3">
+                  <Bookmark className="w-4 h-4" />
+                  <h5 className="text-xs font-extrabold uppercase tracking-wider">Saved journeys</h5>
+                </div>
+                {!isAuthenticated ? (
+                  <p className="text-xs">
+                    <Link to="/login" onClick={onClose} className="font-extrabold underline">Sign in</Link>
+                    {' '}to save journeys to your account.
+                  </p>
+                ) : (
+                  <>
+                    {storageMode === 'memory' && (
+                      <p className="text-[11px] mb-3 opacity-75" role="note">
+                        Local memory mode is active. Journeys will not survive a backend restart until MongoDB is configured.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={saveCurrentRoute}
+                      disabled={saveBusy || savedRoutes.some(route => route.fromStation === fromStation && route.toStation === toStation)}
+                      className="px-3 py-2 bg-yell text-ink text-xs font-extrabold disabled:opacity-50"
+                    >
+                      {saveBusy ? 'Saving…' : 'Save this journey'}
+                    </button>
+                    {savedLoading && <p className="text-xs mt-3" role="status">Loading your saved journeys…</p>}
+                    {!savedLoading && savedRoutes.length === 0 && (
+                      <p className="text-xs mt-3 opacity-70">No saved journeys yet.</p>
+                    )}
+                    {savedRoutes.length > 0 && (
+                      <ul className="mt-3 space-y-2">
+                        {savedRoutes.map(route => (
+                          <li key={route.id} className="flex items-center justify-between gap-2 border border-ink/20 dark:border-yell/30 p-2">
+                            <button
+                              type="button"
+                              className="text-left text-xs font-bold"
+                              onClick={() => {
+                                setFromStation(route.fromStation);
+                                setToStation(route.toStation);
+                              }}
+                            >
+                              {route.fromStation} → {route.toStation}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeSavedRoute(route.id)}
+                              aria-label={`Remove saved journey ${route.fromStation} to ${route.toStation}`}
+                              className="p-2 text-red-700 dark:text-red-300"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                {(savedError || saveMessage) && (
+                  <p className={`mt-3 text-xs font-bold ${savedError ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`} role="status">
+                    {savedError || saveMessage}
+                  </p>
+                )}
+              </section>
             </div>
           )}
         </div>

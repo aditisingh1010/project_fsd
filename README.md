@@ -32,8 +32,9 @@ Campus Scout is a peer-driven guide built on **honesty**:
 3. **Interactive Campus Map & GPS Radar**:
    - Interactive Leaflet map with custom markers for PGs, food hubs, tech fix shops, and Metro stations.
    - "Near Me" GPS Geolocation button for proximity discovery.
-4. **BMRCL Purple Line & Auto Fare Estimator**:
-   - Station-to-station metro transit fare and travel duration calculator (Pattanagere/Kengeri to Majestic/MG Road).
+4. **BMRCL Purple Line Journey Planner & Auto Fare Estimator**:
+   - Search and swap origin/destination, inspect the ordered route diagram, compare token and smartcard fare estimates, and save journeys to an authenticated account.
+   - Displays station-to-station segments and a clearly labeled distance-based duration estimate; the route is limited to stations currently recorded in the transit dataset and is not a live timetable.
    - Auto-rickshaw pooling cost-per-student calculator.
 5. **The Signature "The Catch" Reviews**:
    - Every listing highlights honest student verdicts and downsides.

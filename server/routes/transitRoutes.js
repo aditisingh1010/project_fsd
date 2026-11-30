@@ -1,4 +1,8 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import { getDbStatus, memoryStore } from '../db.js';
+import SavedMetroRoute from '../models/SavedMetroRoute.js';
+import { authMiddleware } from './authRoutes.js';
 
 const router = express.Router();
 
@@ -18,14 +22,20 @@ const purpleLineStations = [
 
 // Fare Calculation: BMRCL fare slabs
 const calculateMetroFare = (startStation, destStation) => {
-  const start = purpleLineStations.find(s => s.name.toLowerCase() === startStation.toLowerCase());
-  const dest = purpleLineStations.find(s => s.name.toLowerCase() === destStation.toLowerCase());
+  if (typeof startStation !== 'string' || typeof destStation !== 'string') return null;
+  const startIndex = purpleLineStations.findIndex(s => s.name.toLowerCase() === startStation.trim().toLowerCase());
+  const destIndex = purpleLineStations.findIndex(s => s.name.toLowerCase() === destStation.trim().toLowerCase());
+  const start = purpleLineStations[startIndex];
+  const dest = purpleLineStations[destIndex];
 
-  if (!start || !dest) {
+  if (startIndex < 0 || destIndex < 0 || startIndex === destIndex) {
     return null;
   }
 
   const dist = Math.abs(dest.distanceKm - start.distanceKm);
+  const routeStations = startIndex < destIndex
+    ? purpleLineStations.slice(startIndex, destIndex + 1)
+    : purpleLineStations.slice(destIndex, startIndex + 1).reverse();
   let fare = 10;
   if (dist > 15) fare = 45;
   else if (dist > 10) fare = 35;
@@ -36,12 +46,23 @@ const calculateMetroFare = (startStation, destStation) => {
   return {
     from: start.name,
     to: dest.name,
+    stations: routeStations,
+    stationCount: routeStations.length - 1,
     distanceKm: dist.toFixed(1),
     tokenFare: fare,
     smartCardFare: Math.round(fare * 0.95),
-    estimatedTravelTime: `${Math.round(dist * 1.8 + 4)} mins`
+    estimatedTravelTime: `${Math.round(dist * 1.8 + 4)} mins`,
+    durationNote: 'Distance-based estimate; not a live BMRCL timetable.'
   };
 };
+
+const serializeSavedRoute = (route) => ({
+  id: route.id || route._id?.toString(),
+  fromStation: route.fromStation,
+  toStation: route.toStation,
+  label: route.label || '',
+  createdAt: route.createdAt
+});
 
 // Auto Fare Calculator (Bengaluru Traffic Police Tariff)
 // Base fare: ₹30 for first 2 km, then ₹15 per additional km
@@ -67,18 +88,114 @@ router.get('/metro', (req, res) => {
   const fareResult = calculateMetroFare(from, to);
 
   if (!fareResult) {
-    return res.status(400).json({ message: 'Choose two valid Purple Line stations.' });
+    return res.status(400).json({ message: 'Choose two different valid Purple Line stations.' });
   }
 
   res.json({
     stations: purpleLineStations,
-    lookup: fareResult,
-    liveStatus: {
-      service: 'operating',
-      label: 'Fare and route service online',
-      updatedAt: new Date().toISOString()
+    lookup: {
+      ...fareResult,
+      dataNote: 'Station sequence is limited to the Purple Line stations currently recorded by Campus Scout.'
     }
   });
+});
+
+router.get('/saved-routes', authMiddleware, async (req, res) => {
+  try {
+    if (getDbStatus()) {
+      const routes = await SavedMetroRoute.find({ userId: req.user.id })
+        .sort({ createdAt: -1 })
+        .lean();
+      return res.json({ routes: routes.map(serializeSavedRoute), storageMode: 'mongodb' });
+    }
+
+    const routes = memoryStore.savedMetroRoutes
+      .filter(route => route.userId === req.user.id)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return res.json({ routes: routes.map(serializeSavedRoute), storageMode: 'memory' });
+  } catch (error) {
+    console.error('Saved metro routes fetch failed:', error);
+    return res.status(500).json({ message: 'Unable to load saved journeys.' });
+  }
+});
+
+router.post('/saved-routes', authMiddleware, async (req, res) => {
+  const body = req.body || {};
+  const from = typeof body.fromStation === 'string' ? body.fromStation.trim() : '';
+  const to = typeof body.toStation === 'string' ? body.toStation.trim() : '';
+  const route = calculateMetroFare(from, to);
+  const label = typeof body.label === 'string' ? body.label.trim() : '';
+
+  if (!route) {
+    return res.status(400).json({ message: 'Choose two different valid Purple Line stations.' });
+  }
+  if (label.length > 60) {
+    return res.status(400).json({ message: 'Journey names must be 60 characters or fewer.' });
+  }
+
+  try {
+    if (getDbStatus()) {
+      const saved = await SavedMetroRoute.create({
+        userId: req.user.id,
+        fromStation: route.from,
+        toStation: route.to,
+        label
+      });
+      return res.status(201).json({ ...serializeSavedRoute(saved), storageMode: 'mongodb' });
+    }
+
+    const alreadySaved = memoryStore.savedMetroRoutes.some(item =>
+      item.userId === req.user.id
+      && item.fromStation === route.from
+      && item.toStation === route.to
+    );
+    if (alreadySaved) {
+      return res.status(409).json({ message: 'This journey is already saved.' });
+    }
+
+    const saved = {
+      id: `metro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      userId: req.user.id,
+      fromStation: route.from,
+      toStation: route.to,
+      label,
+      createdAt: new Date()
+    };
+    memoryStore.savedMetroRoutes.push(saved);
+    return res.status(201).json({ ...serializeSavedRoute(saved), storageMode: 'memory' });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'This journey is already saved.' });
+    }
+    console.error('Saved metro route creation failed:', error);
+    return res.status(500).json({ message: 'Unable to save this journey.' });
+  }
+});
+
+router.delete('/saved-routes/:id', authMiddleware, async (req, res) => {
+  try {
+    if (getDbStatus()) {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ message: 'Saved journey not found.' });
+      }
+      const deleted = await SavedMetroRoute.findOneAndDelete({
+        _id: req.params.id,
+        userId: req.user.id
+      });
+      if (!deleted) return res.status(404).json({ message: 'Saved journey not found.' });
+      return res.json({ id: req.params.id });
+    }
+
+    const index = memoryStore.savedMetroRoutes.findIndex(route =>
+      route.id === req.params.id && route.userId === req.user.id
+    );
+    if (index < 0) return res.status(404).json({ message: 'Saved journey not found.' });
+    const [deleted] = memoryStore.savedMetroRoutes.splice(index, 1);
+    return res.json({ id: deleted.id });
+  } catch (error) {
+    console.error('Saved metro route deletion failed:', error);
+    return res.status(500).json({ message: 'Unable to remove this saved journey.' });
+  }
 });
 
 router.get('/auto-fare', (req, res) => {

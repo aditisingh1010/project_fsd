@@ -230,33 +230,40 @@ export const api = {
 
   // Transit & Fare API
   async getMetroInfo(from = 'Pattanagere', to = 'Nadaprabhu Kempegowda Stn (Majestic)') {
-    try {
-      const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/metro?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-      if (!res.ok) throw new Error('Transit API failed');
-      return await res.json();
-    } catch (e) {
-      return {
-        stations: [
-          { name: 'Challaghatta', distanceKm: 0 },
-          { name: 'Kengeri Bus Terminal', distanceKm: 1.5 },
-          { name: 'Kengeri', distanceKm: 2.7 },
-          { name: 'Pattanagere', distanceKm: 4.1 },
-          { name: 'Jnanabharathi (Bangalore University)', distanceKm: 5.6 },
-          { name: 'Rajarajeshwari Nagar', distanceKm: 6.8 },
-          { name: 'Mysuru Road', distanceKm: 9.5 },
-          { name: 'Nadaprabhu Kempegowda Stn (Majestic)', distanceKm: 16.5 },
-          { name: 'MG Road', distanceKm: 21.0 }
-        ],
-        lookup: {
-          from,
-          to,
-          distanceKm: '12.4',
-          tokenFare: 35,
-          smartCardFare: 33,
-          estimatedTravelTime: '26 mins'
-        }
-      };
-    }
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/metro?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to calculate this metro route.');
+    return data;
+  },
+
+  async getSavedMetroRoutes() {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/saved-routes`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load saved journeys.');
+    return data;
+  },
+
+  async saveMetroRoute(fromStation, toStation, label = '') {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/saved-routes`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ fromStation, toStation, label })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to save this journey.');
+    return data;
+  },
+
+  async deleteSavedMetroRoute(routeId) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/saved-routes/${encodeURIComponent(routeId)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to remove this journey.');
+    return data;
   },
 
   async getAutoFare(distance = 2.5, shared = 3) {

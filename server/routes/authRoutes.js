@@ -7,7 +7,6 @@ import { getDbStatus, memoryStore } from '../db.js';
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'campus-scout-super-secret-key-2026';
 
-// Middleware to verify token
 export const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
