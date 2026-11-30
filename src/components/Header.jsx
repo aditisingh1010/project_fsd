@@ -48,6 +48,7 @@ export default function Header({
           <button className={link} onClick={onOpenTransit}>Metro</button>
           <Link to="/metro-live" className={link}>Metro status</Link>
           {isAuthenticated && <Link to="/tickets" className={link}>My Tickets</Link>}
+          {isAuthenticated && <Link to="/metro-analytics" className={link}>Travel analytics</Link>}
           <button className={link} onClick={onOpenScams}>Scams</button>
           <button className={link} onClick={onOpenSubmit}>Submit</button>
         </div>
@@ -75,6 +76,9 @@ export default function Header({
                   <p className="text-xs mt-1">{user?.campus || 'RV University'}</p>
                   <Link to="/tickets" className="mt-3 w-full text-left text-sm font-extrabold inline-flex items-center gap-2">
                     <Ticket className="w-4 h-4" /> My Tickets
+                  </Link>
+                  <Link to="/metro-analytics" className="mt-2 w-full text-left text-sm font-extrabold inline-flex items-center gap-2">
+                    <Activity className="w-4 h-4" /> Travel analytics
                   </Link>
                   {user?.role === 'admin' && (
                     <>
@@ -116,6 +120,7 @@ export default function Header({
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenTransit)}>Metro & auto</button>
           <Link to="/metro-live" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Metro live status</Link>
           {isAuthenticated && <Link to="/tickets" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">My Tickets</Link>}
+          {isAuthenticated && <Link to="/metro-analytics" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Travel analytics</Link>}
           {user?.role === 'admin' && <Link to="/admin/metro-live" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Metro Live admin</Link>}
           {user?.role === 'admin' && <Link to="/admin/metro-tickets/verify" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Verify tickets</Link>}
           <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenScams)}>Scam ledger</button>

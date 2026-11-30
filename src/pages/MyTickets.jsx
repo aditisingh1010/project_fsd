@@ -149,7 +149,10 @@ export default function MyTickets() {
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex items-center justify-between gap-4 border-b-2 border-ink pb-4 dark:border-yell/40">
           <Link to="/" className="font-extrabold">Campus Scout</Link>
-          <Link to="/tickets" className="text-xs font-extrabold underline">My Tickets</Link>
+          <nav className="flex items-center gap-4 text-xs font-extrabold">
+            <Link to="/tickets" className="underline">My Tickets</Link>
+            <Link to="/metro-analytics" className="underline">Travel analytics</Link>
+          </nav>
         </header>
 
         {!isAuthenticated && !authLoading ? (

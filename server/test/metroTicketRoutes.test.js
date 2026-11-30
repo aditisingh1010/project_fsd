@@ -37,6 +37,15 @@ async function request(path, { token = studentToken, ...options } = {}) {
   return { response, body: await response.json() };
 }
 
+async function requestText(path, { token = studentToken, ...options } = {}) {
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers
+  };
+  const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  return { response, text: await response.text() };
+}
+
 before(async () => {
   memoryStore.users.splice(0, memoryStore.users.length,
     { id: 'ticket-test-student', role: 'student', walletBalancePaise: 10000 },
@@ -176,5 +185,56 @@ test('metro tickets use server fares, debit once, and validate atomically', asyn
     });
     assert.equal(expired.response.status, 410);
     assert.equal(storedTicket.status, 'expired');
+  });
+
+  await t.test('analytics only exposes the signed-in user and applies IST date and route filters', async () => {
+    const unauthenticated = await request('/api/tickets/analytics', { token: null });
+    assert.equal(unauthenticated.response.status, 401);
+
+    const otherUser = await request('/api/tickets/analytics', { token: otherStudentToken });
+    assert.equal(otherUser.response.status, 200);
+    assert.equal(otherUser.body.summary.purchaseCount, 0);
+    assert.equal(otherUser.body.history.totalRecords, 0);
+
+    const allHistory = await request('/api/tickets/analytics');
+    assert.equal(allHistory.response.status, 200);
+    assert.equal(allHistory.body.summary.purchaseCount, 2);
+    assert.equal(allHistory.body.summary.actualSpendPaise, 5500);
+    assert.equal(allHistory.body.summary.validatedJourneyCount, 1);
+    assert.equal(allHistory.body.summary.validatedPassengerCount, 1);
+    assert.equal(allHistory.body.summary.distanceKm, 16.9);
+    assert.equal(allHistory.body.monthlySummary.purchaseCount, 2);
+    assert.equal(allHistory.body.history.totalRecords, 2);
+
+    const route = encodeURIComponent(JSON.stringify(['Pattanagere', 'MG Road']));
+    const filtered = await request(`/api/tickets/analytics?route=${route}`);
+    assert.equal(filtered.body.history.totalRecords, 1);
+    assert.equal(filtered.body.summary.actualSpendPaise, 4500);
+    assert.deepEqual(filtered.body.routeOptions, [
+      { origin: 'Kengeri', destination: 'Pattanagere' },
+      { origin: 'Pattanagere', destination: 'MG Road' }
+    ]);
+
+    const noMatches = await request('/api/tickets/analytics?fromDate=2999-01-01&toDate=2999-01-02');
+    assert.equal(noMatches.body.summary.purchaseCount, 0);
+    assert.equal(noMatches.body.history.totalRecords, 0);
+
+    const invalidDate = await request('/api/tickets/analytics?fromDate=2026-02-30');
+    assert.equal(invalidDate.response.status, 400);
+  });
+
+  await t.test('CSV export includes the filtered owner history but no QR secrets', async () => {
+    const route = encodeURIComponent(JSON.stringify(['Pattanagere', 'MG Road']));
+    const exported = await requestText(`/api/tickets/analytics/export.csv?route=${route}`);
+
+    assert.equal(exported.response.status, 200);
+    assert.match(exported.response.headers.get('content-type'), /text\/csv/);
+    assert.match(exported.response.headers.get('content-disposition'), /metro-travel-history\.csv/);
+    assert.equal(exported.text.split('\r\n').length, 2);
+    assert.match(exported.text, new RegExp(issuedTicket.ticketId));
+    assert.doesNotMatch(exported.text, /ticket-test-student|qrPayload|qrNonce/);
+
+    const denied = await requestText('/api/tickets/analytics/export.csv', { token: null });
+    assert.equal(denied.response.status, 401);
   });
 });

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "test:metro-analytics": "node --test src/utils/metroTravelAnalytics.test.js",
     "preview": "vite preview",
     "server": "node server/server.js",
     "server:watch": "node --watch server/server.js"

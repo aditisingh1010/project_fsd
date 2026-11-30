@@ -9,6 +9,19 @@ import { authMiddleware } from './authRoutes.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { getDbStatus, memoryStore } from '../db.js';
 import { calculateMetroFare } from '../services/transitService.js';
+import {
+  aggregateMetroTicketsInMemory,
+  buildMetroAnalyticsResult,
+  buildMetroAnalyticsPipeline,
+  buildMetroTicketMatch,
+  filterMetroTickets,
+  formatMetroTravelCsv,
+  getMetroIstMonthBounds,
+  METRO_HISTORY_PAGE_SIZE,
+  MetroAnalyticsFilterError,
+  parseMetroAnalyticsFilters,
+  serializeMetroTravelTicket
+} from '../services/metroTravelAnalytics.js';
 import { getMetroTicketSecret } from '../config/secrets.js';
 
 const router = express.Router();
@@ -339,6 +352,126 @@ router.post('/', authMiddleware, async (req, res) => {
     }
     console.error('Metro ticket purchase failed:', error);
     return res.status(500).json({ message: 'Ticket purchase could not be confirmed. Retry safely with the same payment request.' });
+  }
+});
+
+function getHistoryPage(value) {
+  if (value !== undefined && typeof value !== 'string') {
+    throw new MetroAnalyticsFilterError('Page must be a positive whole number.');
+  }
+  const page = value === undefined ? 1 : Number(value);
+  if (!Number.isInteger(page) || page < 1 || page > 1000000) {
+    throw new MetroAnalyticsFilterError('Page must be a positive whole number.');
+  }
+  return page;
+}
+
+function getMongoTicketMatch(userId, filters) {
+  return buildMetroTicketMatch(new mongoose.Types.ObjectId(userId), filters);
+}
+
+router.get('/analytics/export.csv', authMiddleware, async (req, res) => {
+  try {
+    const filters = parseMetroAnalyticsFilters(req.query);
+    let tickets;
+    if (getDbStatus()) {
+      tickets = await MetroTicket.find(getMongoTicketMatch(req.user.id, filters))
+        .sort({ purchasedAt: -1, _id: -1 })
+        .lean();
+    } else {
+      const ownedTickets = memoryStore.metroTickets.filter(ticket =>
+        String(ticket.userId) === String(req.user.id)
+      );
+      tickets = filterMetroTickets(ownedTickets, filters)
+        .sort((a, b) => new Date(b.purchasedAt) - new Date(a.purchasedAt));
+    }
+
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="metro-travel-history.csv"',
+      'Cache-Control': 'private, no-store'
+    });
+    return res.send(formatMetroTravelCsv(tickets));
+  } catch (error) {
+    if (error instanceof MetroAnalyticsFilterError) {
+      return res.status(400).json({ message: error.message });
+    }
+    console.error('Metro travel CSV export failed:', error);
+    return res.status(500).json({ message: 'Unable to export your metro travel history.' });
+  }
+});
+
+router.get('/analytics', authMiddleware, async (req, res) => {
+  try {
+    const filters = parseMetroAnalyticsFilters(req.query);
+    const page = getHistoryPage(req.query.page);
+    const pageSize = METRO_HISTORY_PAGE_SIZE;
+    const now = new Date();
+    const skip = (page - 1) * pageSize;
+    let analytics;
+    let tickets;
+    let totalRecords;
+
+    if (getDbStatus()) {
+      const match = getMongoTicketMatch(req.user.id, filters);
+      const monthBounds = getMetroIstMonthBounds(now);
+      const [aggregateResult] = await MetroTicket.aggregate(
+        buildMetroAnalyticsPipeline(match, monthBounds.start, monthBounds.next)
+      );
+      analytics = buildMetroAnalyticsResult({ ...aggregateResult, storageMode: 'mongodb' }, now);
+      const [routeGroups, pagedTickets, matchingCount] = await Promise.all([
+        MetroTicket.aggregate([
+          { $match: { userId: new mongoose.Types.ObjectId(req.user.id) } },
+          { $group: { _id: { origin: '$origin', destination: '$destination' } } },
+          { $sort: { '_id.origin': 1, '_id.destination': 1 } }
+        ]),
+        MetroTicket.find(match)
+          .sort({ purchasedAt: -1, _id: -1 })
+          .skip(skip)
+          .limit(pageSize)
+          .lean(),
+        MetroTicket.countDocuments(match)
+      ]);
+      analytics.routeOptions = routeGroups.map(group => ({
+        origin: group._id.origin,
+        destination: group._id.destination
+      }));
+      tickets = pagedTickets;
+      totalRecords = matchingCount;
+    } else {
+      const ownedTickets = memoryStore.metroTickets.filter(ticket =>
+        String(ticket.userId) === String(req.user.id)
+      );
+      const filteredTickets = filterMetroTickets(ownedTickets, filters)
+        .sort((a, b) => new Date(b.purchasedAt) - new Date(a.purchasedAt));
+      analytics = aggregateMetroTicketsInMemory(filteredTickets, now);
+      analytics.routeOptions = aggregateMetroTicketsInMemory(ownedTickets, now).routeOptions;
+      tickets = filteredTickets.slice(skip, skip + pageSize);
+      totalRecords = filteredTickets.length;
+    }
+
+    const serializedHistory = tickets.map(ticket => serializeMetroTravelTicket(ticket, now));
+    return res.json({
+      ...analytics,
+      filters: {
+        fromDate: req.query.fromDate || '',
+        toDate: req.query.toDate || '',
+        route: filters.route
+      },
+      history: {
+        records: serializedHistory,
+        page,
+        pageSize,
+        totalRecords,
+        totalPages: Math.ceil(totalRecords / pageSize)
+      }
+    });
+  } catch (error) {
+    if (error instanceof MetroAnalyticsFilterError) {
+      return res.status(400).json({ message: error.message });
+    }
+    console.error('Metro travel analytics failed:', error);
+    return res.status(500).json({ message: 'Unable to load your metro travel analytics.' });
   }
 });
 

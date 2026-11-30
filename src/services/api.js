@@ -1,5 +1,6 @@
 import { initialListings, initialScams } from '../../server/data/seedData.js';
 import { compareQuotedPrice } from '../utils/priceLabel.js';
+import { buildMetroAnalyticsQuery } from '../utils/metroTravelAnalytics.js';
 
 // Base API configuration (Netlify / Render environment variable support)
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
@@ -293,6 +294,28 @@ export const api = {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Unable to load your tickets.');
     return data;
+  },
+
+  async getMetroTravelAnalytics(filters = {}) {
+    const query = buildMetroAnalyticsQuery(filters);
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets/analytics${query ? `?${query}` : ''}`, {
+      headers: getAuthHeaders()
+    }, 15000);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load your metro travel analytics.');
+    return data;
+  },
+
+  async exportMetroTravelHistory(filters = {}) {
+    const query = buildMetroAnalyticsQuery(filters);
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/tickets/analytics/export.csv${query ? `?${query}` : ''}`, {
+      headers: getAuthHeaders()
+    }, 20000);
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.message || 'Unable to export your metro travel history.');
+    }
+    return res.blob();
   },
 
   async getMetroTicket(ticketId) {

@@ -51,6 +51,10 @@ Campus Scout is a peer-driven guide built on **honesty**:
    - Active registry tracking OLX deposit fraud and phantom broker fees with an upvote verification system.
 9. **Full-Stack Authentication & Bookmarks**:
    - Express + JWT auth with bcrypt password hashing and saved bookmarks.
+10. **Metro Travel History & Analytics**:
+   - Authenticated students can review wallet-paid ticket history, filter by purchase date and route, inspect spending/travel trends, and export the filtered history to CSV.
+   - Actual spending comes from issued ticket records; journey counts and distance estimates include only tickets validated by Campus Scout's simulated verifier.
+   - Token/smartcard comparisons reuse the Purple Line fare calculator. Savings are hypothetical, trip-pass comparisons remain unavailable without verified pricing, and distance is estimated from the recorded station data.
 
 ---
 
@@ -84,10 +88,20 @@ For persistent authentication, configure a stable server-side `JWT_SECRET` of at
 
 Metro Live does not currently connect to an official BMRCL service feed. An administrator may publish status or announcements, but those are explicitly labeled as administrator-submitted. First/last train times remain unavailable until Campus Scout has a verified timetable source.
 
-Run the backend API tests (ticketing and Metro Live) from the backend directory:
+Metro Travel Analytics is derived from existing MetroTicket purchase records and does not create duplicate journey records. Date filters and trend buckets use Asia/Kolkata. Ticket purchases are simulated Campus Scout wallet transactions; a simulated redemption does not prove travel through an actual Namma Metro gate. CSV exports and analytics are authenticated and scoped to the signed-in user. Trip-pass pricing is omitted until a verified fare rule is configured.
+
+- `GET /api/tickets/analytics` returns filtered aggregates and paginated purchase history.
+- `GET /api/tickets/analytics/export.csv` exports all matching ticket purchases for the signed-in user.
+
+Run backend API and analytics tests from the backend directory:
 ```bash
 cd server
 npm test
+```
+
+Run the focused frontend analytics utility tests from the repository root:
+```bash
+npm run test:metro-analytics
 ```
 
 ---

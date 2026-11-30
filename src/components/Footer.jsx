@@ -66,6 +66,11 @@ export default function Footer({ onOpenWeather, onOpenTransit, onOpenScams }) {
                 </Link>
               </li>
               <li>
+                <Link to="/metro-analytics" className="hover:text-indigo-600 dark:hover:text-indigo-400">
+                  Metro Travel History & Analytics
+                </Link>
+              </li>
+              <li>
                 <button onClick={onOpenScams} className="hover:text-rose-600 dark:hover:text-rose-400 text-left">
                   Scam Radar & Olx Deposit Fraud
                 </button>
