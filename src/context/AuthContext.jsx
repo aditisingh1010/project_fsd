@@ -34,6 +34,11 @@ export function AuthProvider({ children }) {
               setSavedListings(profile.savedListings);
               localStorage.setItem('cs_saved', JSON.stringify(profile.savedListings));
             }
+          } else {
+            setUser(null);
+            setToken(null);
+            localStorage.removeItem('cs_token');
+            localStorage.removeItem('cs_user');
           }
         } catch {
           // Token expired or server unreachable

@@ -8,6 +8,8 @@ import Signup from './pages/Signup.jsx';
 
 const MyTickets = lazy(() => import('./pages/MyTickets.jsx'));
 const MetroTicketVerification = lazy(() => import('./pages/MetroTicketVerification.jsx'));
+const MetroLiveDashboard = lazy(() => import('./pages/MetroLiveDashboard.jsx'));
+const AdminMetroLiveDashboard = lazy(() => import('./pages/AdminMetroLiveDashboard.jsx'));
 
 function App() {
   return (
@@ -21,6 +23,8 @@ function App() {
             <Route path="/tickets" element={<MyTickets />} />
             <Route path="/tickets/:ticketId" element={<MyTickets />} />
             <Route path="/admin/metro-tickets/verify" element={<MetroTicketVerification />} />
+            <Route path="/metro-live" element={<MetroLiveDashboard />} />
+            <Route path="/admin/metro-live" element={<AdminMetroLiveDashboard />} />
           </Routes>
         </Suspense>
       </AuthProvider>

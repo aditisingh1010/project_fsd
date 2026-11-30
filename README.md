@@ -40,12 +40,16 @@ Campus Scout is a peer-driven guide built on **honesty**:
    - Authenticated students can pay with the internal demo wallet, view their tickets, and display a backend-signed QR code; simulated tickets expire after 24 hours.
    - Administrators can scan or manually enter QR contents to validate and redeem each ticket once.
    - These are demonstration tickets only; they are not issued by BMRCL and are not accepted at actual Namma Metro gates.
-6. **The Signature "The Catch" Reviews**:
+6. **Metro Live Status & Commuter Advisories**:
+   - Shows administrator-submitted status and announcements separately from approved community reports, with station/category filters and periodic refresh.
+   - Reports remain pending until moderated; approval does not mark a report verified.
+   - No official real-time metro feed or verified first/last-train timetable is configured. The dashboard shows unavailable/unknown rather than inventing live data.
+7. **The Signature "The Catch" Reviews**:
    - Every listing highlights honest student verdicts and downsides.
    - Interactive modal to submit peer reviews.
-7. **Community Fraud & Scam Ledger**:
+8. **Community Fraud & Scam Ledger**:
    - Active registry tracking OLX deposit fraud and phantom broker fees with an upvote verification system.
-8. **Full-Stack Authentication & Bookmarks**:
+9. **Full-Stack Authentication & Bookmarks**:
    - Express + JWT auth with bcrypt password hashing and saved bookmarks.
 
 ---
@@ -74,11 +78,13 @@ npm run dev
 ```
 *Open [http://localhost:5173](http://localhost:5173) in your browser.*
 
-### Metro ticket configuration and tests
+### Metro configuration and tests
 
 For persistent authentication, configure a stable server-side `JWT_SECRET` of at least 32 bytes. MongoDB-backed ticket issuance also needs a stable `METRO_TICKET_SECRET` of at least 32 bytes; keep it separate from the JWT secret and configure both in `server/.env` or the backend environment. Without configured secrets, the server uses process-only random keys; in-memory tickets, wallet balances, and authentication sessions are cleared when the backend restarts.
 
-Run the ticket API tests from the backend directory:
+Metro Live does not currently connect to an official BMRCL service feed. An administrator may publish status or announcements, but those are explicitly labeled as administrator-submitted. First/last train times remain unavailable until Campus Scout has a verified timetable source.
+
+Run the backend API tests (ticketing and Metro Live) from the backend directory:
 ```bash
 cd server
 npm test

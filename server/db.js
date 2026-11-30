@@ -18,7 +18,10 @@ export const memoryStore = {
   scams: [...initialScams],
   savedMetroRoutes: [],
   metroTickets: [],
-  walletTransactions: []
+  walletTransactions: [],
+  metroStatuses: [],
+  metroAnnouncements: [],
+  metroDisruptionReports: []
 };
 
 export const connectDB = async () => {

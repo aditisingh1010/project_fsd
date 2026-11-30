@@ -315,6 +315,99 @@ export const api = {
     return data;
   },
 
+  async getMetroLiveDashboard({ station = '', announcementCategory = '' } = {}) {
+    const params = new URLSearchParams();
+    if (station) params.set('station', station);
+    if (announcementCategory) params.set('announcementCategory', announcementCategory);
+    const query = params.toString();
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live${query ? `?${query}` : ''}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load metro service information.');
+    return data;
+  },
+
+  async submitMetroDisruptionReport(report) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/reports`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(report)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to submit the commuter report.');
+    return data;
+  },
+
+  async getMyMetroDisruptionReports() {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/reports/mine`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load your commuter reports.');
+    return data;
+  },
+
+  async getAdminMetroDisruptionReports(status = 'pending') {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/reports?status=${encodeURIComponent(status)}`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load reports for moderation.');
+    return data;
+  },
+
+  async moderateMetroDisruptionReport(reportId, action, moderationNote = '') {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/reports/${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ action, moderationNote })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to moderate this commuter report.');
+    return data;
+  },
+
+  async setAdminMetroStatus(status, details = '') {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/status`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status, details })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to update Purple Line status.');
+    return data;
+  },
+
+  async getAdminMetroAnnouncements() {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/announcements`, {
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to load metro announcements.');
+    return data;
+  },
+
+  async createAdminMetroAnnouncement(announcement) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/announcements`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(announcement)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to publish the announcement.');
+    return data;
+  },
+
+  async cancelAdminMetroAnnouncement(announcementId) {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/api/metro-live/admin/announcements/${encodeURIComponent(announcementId)}`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ action: 'cancel' })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to cancel the announcement.');
+    return data;
+  },
+
   async getAutoFare(distance = 2.5, shared = 3) {
     try {
       const res = await fetchWithTimeout(`${API_BASE_URL}/api/transit/auto-fare?distance=${distance}&shared=${shared}`);
@@ -362,6 +455,7 @@ export const api = {
       const res = await fetchWithTimeout(`${API_BASE_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       }, 3000);
+      if (res.status === 401 || res.status === 404) return null;
       if (!res.ok) throw new Error('Unauthorized');
       return await res.json();
     } catch (e) {

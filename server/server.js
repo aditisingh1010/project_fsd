@@ -7,6 +7,7 @@ import scamRoutes from './routes/scamRoutes.js';
 import weatherRoutes from './routes/weatherRoutes.js';
 import transitRoutes from './routes/transitRoutes.js';
 import metroTicketRoutes from './routes/metroTicketRoutes.js';
+import metroLiveRoutes from './routes/metroLiveRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -14,7 +15,7 @@ const PORT = process.env.PORT || 5000;
 // Enable CORS for Netlify, Vite dev server, and local clients
 app.use(cors({
   origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 }));
 
@@ -41,6 +42,7 @@ app.use('/api/scams', scamRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/transit', transitRoutes);
 app.use('/api/tickets', metroTicketRoutes);
+app.use('/api/metro-live', metroLiveRoutes);
 
 // 404 handler
 app.use((req, res) => {
