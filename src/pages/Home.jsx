@@ -1,22 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { 
-  Search, 
-  SlidersHorizontal, 
-  ShieldCheck, 
-  Sparkles, 
-  Compass, 
-  Train, 
-  CloudSun, 
-  ShieldAlert, 
-  PlusCircle, 
-  Filter, 
-  RotateCcw,
-  Map as MapIcon,
-  LayoutGrid,
-  TrendingUp,
-  AlertTriangle,
-  ArrowRight
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Search, Compass, Train, ShieldAlert, PlusCircle, RotateCcw, Map as MapIcon, LayoutGrid, ArrowRight } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import ListingCard from '../components/ListingCard.jsx';
@@ -26,11 +10,16 @@ import WeatherWidget from '../components/WeatherWidget.jsx';
 import MetroFareCalculator from '../components/MetroFareCalculator.jsx';
 import ScamLedgerModal from '../components/ScamLedgerModal.jsx';
 import SubmitListingModal from '../components/SubmitListingModal.jsx';
+import FeaturedPlaces from '../components/FeaturedPlaces.jsx';
+import StudentCommuteHub from '../components/StudentCommuteHub.jsx';
 import { api } from '../services/api.js';
+import { filterAndSortListings, getSupportedCategoryOptions } from '../utils/homeDiscovery.js';
 
 export default function Home() {
-  const [listings, setListings] = useState([]);
+  const [allListings, setAllListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [listingError, setListingError] = useState('');
+  const [listingRefreshKey, setListingRefreshKey] = useState(0);
   const [selectedListing, setSelectedListing] = useState(null);
   
   // Modals state
@@ -39,9 +28,11 @@ export default function Home() {
   const [isScamsOpen, setIsScamsOpen] = useState(false);
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'map' | 'both'
+  const [plannerInitialRoute, setPlannerInitialRoute] = useState(null);
 
-  // Weather data cache
   const [weatherData, setWeatherData] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState('');
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,46 +40,50 @@ export default function Home() {
   const [selectedArea, setSelectedArea] = useState('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
-  const [maxPrice, setMaxPrice] = useState(15000);
 
-  // Load listings from Backend (with fallback)
-  const fetchListings = async () => {
+  const fetchListings = () => {
+    setListingError('');
     setLoading(true);
-    try {
-      const data = await api.getListings({
-        category: selectedCategory,
-        area: selectedArea,
-        search: searchQuery,
-        verified: verifiedOnly,
-        sort: sortBy
-      });
-      setListings(data);
-    } catch (err) {
-      console.error('Error fetching listings:', err);
-    } finally {
-      setLoading(false);
-    }
+    setListingRefreshKey(key => key + 1);
   };
 
   useEffect(() => {
-    fetchListings();
-  }, [selectedCategory, selectedArea, verifiedOnly, sortBy]);
+    let active = true;
+    async function loadListings() {
+      try {
+        const data = await api.getListings();
+        if (active) setAllListings(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (active) {
+          setAllListings([]);
+          setListingError(error.message || 'Unable to load Campus Scout listings.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadListings();
+    return () => {
+      active = false;
+    };
+  }, [listingRefreshKey]);
 
-  // Debounced Search
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchListings();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  // Fetch Weather on Mount
-  useEffect(() => {
+    let active = true;
     async function loadWeather() {
-      const data = await api.getWeather();
-      setWeatherData(data);
+      try {
+        const data = await api.getWeather();
+        if (active) setWeatherData(data);
+      } catch (error) {
+        if (active) setWeatherError(error.message || 'Weather information is unavailable.');
+      } finally {
+        if (active) setWeatherLoading(false);
+      }
     }
     loadWeather();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const resetFilters = () => {
@@ -97,17 +92,20 @@ export default function Home() {
     setSelectedArea('all');
     setVerifiedOnly(false);
     setSortBy('featured');
-    setMaxPrice(15000);
   };
 
-  const categories = [
-    { id: 'all', label: 'All' },
-    { id: 'pg', label: 'PGs' },
-    { id: 'food', label: 'Food' },
-    { id: 'fix', label: 'Repairs' },
-    { id: 'study', label: 'Study' },
-    { id: 'essentials', label: 'Print' }
-  ];
+  const categories = useMemo(() => getSupportedCategoryOptions(allListings), [allListings]);
+  const listings = useMemo(() => filterAndSortListings(allListings, {
+    category: selectedCategory,
+    area: selectedArea,
+    verifiedOnly,
+    search: searchQuery,
+    sortBy
+  }), [allListings, selectedCategory, selectedArea, verifiedOnly, searchQuery, sortBy]);
+  const openTransitPlanner = route => {
+    setPlannerInitialRoute(route || null);
+    setIsTransitOpen(true);
+  };
 
   const areas = [
     { id: 'all', label: 'All Pockets' },
@@ -121,7 +119,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col">
       <Header 
         onOpenWeather={() => setIsWeatherOpen(true)}
-        onOpenTransit={() => setIsTransitOpen(true)}
+        onOpenTransit={() => openTransitPlanner()}
         onOpenScams={() => setIsScamsOpen(true)}
         onOpenSubmit={() => setIsSubmitOpen(true)}
         weatherData={weatherData}
@@ -135,14 +133,13 @@ export default function Home() {
         <h1 className="poster text-5xl sm:text-7xl lg:text-8xl max-w-4xl mt-4">
           Find a place<br />worth your rent.
         </h1>
-        <p className="max-w-md mt-3 text-white/85">
-          Food and print on campus, and the shops past the gate in Kengeri, RR Nagar, and Banashankari. The catch is on the card.
+        <p className="max-w-xl mt-3 text-white/85">
+          Find student accommodation, neighbourhood essentials and honest campus-pocket recommendations, then plan the Purple Line commute between them.
         </p>
         <form
           className="mt-5 flex items-center max-w-xl bg-black/50 border border-white/40 p-1.5 pl-4"
           onSubmit={(e) => {
             e.preventDefault();
-            fetchListings();
             document.getElementById('filters')?.scrollIntoView({ behavior: 'smooth' });
           }}
         >
@@ -158,6 +155,17 @@ export default function Home() {
             Search
           </button>
         </form>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href="#filters" className="inline-flex items-center gap-2 border-2 border-yell bg-yell px-4 py-2 text-xs font-extrabold text-ink">
+            Explore Places <ArrowRight className="h-4 w-4" />
+          </a>
+          <button type="button" onClick={() => openTransitPlanner()} className="inline-flex items-center gap-2 border-2 border-white/70 bg-black/30 px-4 py-2 text-xs font-extrabold text-white">
+            <Train className="h-4 w-4" /> Plan Metro Journey
+          </button>
+          <Link to="/metro-live" className="inline-flex items-center gap-2 border-2 border-white/70 bg-black/30 px-4 py-2 text-xs font-extrabold text-white">
+            Check Metro Status <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
       </section>
 
       <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-10">
@@ -320,6 +328,11 @@ export default function Home() {
                   </div>
                 ))}
               </div>
+            ) : listingError ? (
+              <div className="border-2 border-red-600 p-5 text-xs font-bold text-red-700 dark:text-red-300" role="alert">
+                <p>{listingError}</p>
+                <button type="button" onClick={fetchListings} className="mt-2 underline">Try loading places again</button>
+              </div>
             ) : listings.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {listings.map(listing => (
@@ -354,73 +367,37 @@ export default function Home() {
           </section>
         )}
 
-        {/* FRAUD RADAR & TRANSIT HIGHLIGHT CALLOUTS */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-          {/* Scam Radar Highlight Banner */}
-          <div className="p-6 border-2 border-ink dark:border-yell/40 bg-white dark:bg-[#1c0c16] flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                  <ShieldAlert className="w-5 h-5" />
-                </span>
-                <span className="text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
-                  Community Fraud Defense
-                </span>
-              </div>
-              <h3 className="poster text-3xl text-ink dark:text-[#fff8ea]">
-                Patterns worth refusing
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                A QR that takes a holding deposit, a painting fee that was never on the receipt, and a stranger at the metro who wants cash before you see the room.
-              </p>
-            </div>
+        <FeaturedPlaces listings={allListings} onSelectListing={setSelectedListing} />
 
-            <div className="mt-5 pt-4 border-t-2 border-ink dark:border-yell/40 flex items-center justify-between">
-              <span className="text-xs font-extrabold">
-                Standing warnings
-              </span>
-              <button
-                onClick={() => setIsScamsOpen(true)}
-                className="px-4 py-2 text-xs font-extrabold bg-yell text-ink flex items-center gap-1.5"
-              >
-                <span>Open Scam Radar</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+        <StudentCommuteHub
+          weather={weatherData}
+          weatherLoading={weatherLoading}
+          weatherError={weatherError}
+          onOpenPlanner={openTransitPlanner}
+        />
 
-          {/* Metro & Commute Fare Estimator Banner */}
-          <div className="p-6 border-2 border-ink dark:border-yell/40 bg-white dark:bg-[#1c0c16] flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                  <Train className="w-5 h-5" />
-                </span>
-                <span className="text-[11px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-400">
-                  Bengaluru Transit Calculator
-                </span>
-              </div>
-              <h3 className="poster text-3xl text-ink dark:text-[#fff8ea]">
-                Purple Line & auto split
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Token versus smartcard from Pattanagere or Kengeri, and the auto meter split when a few of you share the ride.
-              </p>
+        <section aria-labelledby="community-shortcuts-heading" className="grid gap-3 md:grid-cols-2">
+          <article className="flex flex-col justify-between gap-4 border-2 border-ink bg-white p-5 dark:border-yell/40 dark:bg-[#1c0c16]">
+            <div>
+              <ShieldAlert className="mb-2 h-5 w-5 text-rose-700 dark:text-rose-300" />
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-rose-700 dark:text-rose-300">Community safety</p>
+              <h2 id="community-shortcuts-heading" className="poster mt-1 text-2xl">Check a place before you pay</h2>
+              <p className="mt-2 text-xs opacity-70">Read community scam reports and deposit warnings already recorded in Campus Scout.</p>
             </div>
-
-            <div className="mt-5 pt-4 border-t-2 border-ink dark:border-yell/40 flex items-center justify-between">
-              <span className="text-xs font-extrabold">
-                Meter from the gate
-              </span>
-              <button
-                onClick={() => setIsTransitOpen(true)}
-                className="px-4 py-2 text-xs font-extrabold bg-yell text-ink flex items-center gap-1.5"
-              >
-                <span>Calculate Fares</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+            <button type="button" onClick={() => setIsScamsOpen(true)} className="inline-flex items-center gap-2 self-start bg-yell px-4 py-2 text-xs font-extrabold text-ink">
+              Open Scam Radar <ArrowRight className="h-4 w-4" />
+            </button>
+          </article>
+          <article className="flex flex-col justify-between gap-4 border-2 border-ink bg-white p-5 dark:border-yell/40 dark:bg-[#1c0c16]">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">Community submissions</p>
+              <h2 className="poster mt-1 text-2xl">Add a place you know</h2>
+              <p className="mt-2 text-xs opacity-70">Share a student-used place with an honest verdict and the catch. New listings are not marked verified automatically.</p>
             </div>
-          </div>
+            <button type="button" onClick={() => setIsSubmitOpen(true)} className="inline-flex items-center gap-2 self-start border-2 border-ink px-4 py-2 text-xs font-extrabold dark:border-yell/40">
+              <PlusCircle className="h-4 w-4" /> Submit a place
+            </button>
+          </article>
         </section>
 
         {/* METHODOLOGY: WHY CAMPUS SCOUT EXISTS */}
@@ -471,7 +448,7 @@ export default function Home() {
       {/* FOOTER */}
       <Footer 
         onOpenWeather={() => setIsWeatherOpen(true)}
-        onOpenTransit={() => setIsTransitOpen(true)}
+        onOpenTransit={() => openTransitPlanner()}
         onOpenScams={() => setIsScamsOpen(true)}
       />
 
@@ -493,8 +470,10 @@ export default function Home() {
       />
 
       <MetroFareCalculator
+        key={plannerInitialRoute?.id || 'default'}
         isOpen={isTransitOpen}
         onClose={() => setIsTransitOpen(false)}
+        initialRoute={plannerInitialRoute}
       />
 
       <ScamLedgerModal

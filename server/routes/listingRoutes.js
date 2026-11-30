@@ -9,7 +9,13 @@ const standInImage = {
   food: '/places/mingos.jpg',
   fix: '/places/xerox.jpg',
   study: '/places/library.jpg',
-  essentials: '/places/xerox.jpg'
+  essentials: '/places/xerox.jpg',
+  laundry: '/places/xerox.jpg',
+  groceries: '/places/mingos.jpg',
+  medical: '/places/room.jpg',
+  stationery: '/places/xerox.jpg',
+  salons: '/places/room.jpg',
+  student_services: '/places/library.jpg'
 };
 
 function hasQuotedPrice(item) {

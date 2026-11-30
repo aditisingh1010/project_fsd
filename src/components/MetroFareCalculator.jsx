@@ -40,11 +40,11 @@ function StationSelector({ label, value, stations, onChange }) {
   );
 }
 
-export default function MetroFareCalculator({ isOpen, onClose }) {
+export default function MetroFareCalculator({ isOpen, onClose, initialRoute = null }) {
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
-  const [fromStation, setFromStation] = useState('Pattanagere');
-  const [toStation, setToStation] = useState('Nadaprabhu Kempegowda Stn (Majestic)');
+  const [fromStation, setFromStation] = useState(() => initialRoute?.fromStation || 'Pattanagere');
+  const [toStation, setToStation] = useState(() => initialRoute?.toStation || 'Nadaprabhu Kempegowda Stn (Majestic)');
   const [metroResult, setMetroResult] = useState(null);
   const [stations, setStations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);

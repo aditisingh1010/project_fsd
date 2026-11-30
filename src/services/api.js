@@ -199,8 +199,42 @@ export const api = {
     } catch (e) {
       // Direct browser fallback from Open-Meteo
       try {
-        const direct = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Asia%2FKolkata`);
+        const direct = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FKolkata`);
+        if (!direct.ok) throw new Error('Open-Meteo direct request failed.');
         const json = await direct.json();
+        const conditions = {
+          0: 'Clear sky',
+          1: 'Mainly clear',
+          2: 'Partly cloudy',
+          3: 'Overcast',
+          45: 'Fog',
+          48: 'Depositing rime fog',
+          51: 'Light drizzle',
+          53: 'Moderate drizzle',
+          55: 'Dense drizzle',
+          56: 'Freezing drizzle',
+          57: 'Dense freezing drizzle',
+          61: 'Slight rain',
+          63: 'Moderate rain',
+          65: 'Heavy rain',
+          66: 'Freezing rain',
+          67: 'Heavy freezing rain',
+          71: 'Slight snow',
+          73: 'Moderate snow',
+          75: 'Heavy snow',
+          77: 'Snow grains',
+          80: 'Slight rain showers',
+          81: 'Moderate rain showers',
+          82: 'Violent rain showers',
+          85: 'Slight snow showers',
+          86: 'Heavy snow showers',
+          95: 'Thunderstorm',
+          96: 'Thunderstorm with hail',
+          99: 'Thunderstorm with heavy hail'
+        };
+        const condition = conditions[json.current.weather_code] || 'Condition unavailable';
+        const hasWeatherCaution = /rain|drizzle|thunder|storm|fog|mist|snow/i.test(condition)
+          || Number(json.current.precipitation) > 0;
         return {
           location: 'Mysore Road / Kengeri Campus Pocket',
           campusHub: 'RV University & Global Village Tech Park',
@@ -208,9 +242,14 @@ export const api = {
           feelsLike: Math.round(json.current.apparent_temperature),
           humidity: json.current.relative_humidity_2m,
           windSpeed: json.current.wind_speed_10m,
-          condition: 'Partly Cloudy',
+          precipitation: json.current.precipitation,
+          condition,
           iconType: 'CloudSun',
-          studentAdvisory: 'Pleasant temperature. Great time for walking between lectures.',
+          studentAdvisory: condition === 'Condition unavailable'
+            ? 'Weather conditions could not be classified from the current reading.'
+            : hasWeatherCaution
+              ? `Open-Meteo reports ${condition.toLowerCase()}. Consider allowing extra time and taking suitable precautions.`
+              : 'No weather-related travel caution is indicated by the current Open-Meteo reading.',
           updatedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
           source: 'direct-client'
         };

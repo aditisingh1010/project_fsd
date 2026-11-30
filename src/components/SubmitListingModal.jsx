@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PlusCircle, X, AlertTriangle, ShieldCheck, Upload, Send } from 'lucide-react';
+import { X, AlertTriangle, ShieldCheck, Send } from 'lucide-react';
 import { api } from '../services/api.js';
 
 export default function SubmitListingModal({ isOpen, onClose, onListingCreated }) {
@@ -14,7 +14,7 @@ export default function SubmitListingModal({ isOpen, onClose, onListingCreated }
     address: '',
     price: '',
     pricePeriod: 'month',
-    image: '/places/room.jpg',
+    image: '',
     description: '',
     honestVerdict: '',
     theCatch: '',
@@ -118,6 +118,12 @@ export default function SubmitListingModal({ isOpen, onClose, onListingCreated }
                   <option value="fix">Repairs</option>
                   <option value="study">Study</option>
                   <option value="essentials">Print</option>
+                  <option value="laundry">Laundry</option>
+                  <option value="groceries">Groceries</option>
+                  <option value="medical">Medical stores</option>
+                  <option value="stationery">Stationery</option>
+                  <option value="salons">Salons</option>
+                  <option value="student_services">Student services</option>
                 </select>
               </div>
 

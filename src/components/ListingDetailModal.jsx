@@ -16,6 +16,7 @@ import {
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { priceLabel } from '../utils/priceLabel.js';
+import ListingImage from './ListingImage.jsx';
 
 export default function ListingDetailModal({ listing, onClose, onReviewAdded }) {
   const { user, isAuthenticated, savedListings, toggleSaveListing } = useAuth();
@@ -108,11 +109,7 @@ export default function ListingDetailModal({ listing, onClose, onReviewAdded }) 
         <div className="overflow-y-auto p-6 space-y-6">
           {/* Header Image */}
           <div className="relative overflow-hidden aspect-[3/2] w-full bg-ink">
-            <img
-              src={place.image}
-              alt=""
-              className="w-full h-full object-cover"
-            />
+            <ListingImage listing={place} className="h-full w-full" />
             <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
               <button
                 onClick={handleShare}

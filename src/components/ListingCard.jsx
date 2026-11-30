@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { priceLabel } from '../utils/priceLabel.js';
+import ListingImage from './ListingImage.jsx';
 
 export default function ListingCard({ listing, onSelect }) {
   const { savedListings, toggleSaveListing } = useAuth();
@@ -32,7 +33,7 @@ export default function ListingCard({ listing, onSelect }) {
           >
             {isSaved ? 'Saved' : 'Save'}
           </button>
-          <img src={listing.image} alt="" className="w-full h-40 object-cover" />
+          <ListingImage listing={listing} className="w-full aspect-[4/3]" />
           <div className="p-3 flex flex-col flex-1">
             <div className="text-[11px] font-extrabold tracking-widest">
               {(listing.type || listing.category || '').toUpperCase()} · {listing.area}

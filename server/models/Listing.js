@@ -3,7 +3,11 @@ import mongoose from 'mongoose';
 const listingSchema = new mongoose.Schema({
   id: { type: String, unique: true },
   title: { type: String, required: true },
-  category: { type: String, enum: ['pg', 'food', 'fix', 'study', 'essentials'], required: true },
+  category: {
+    type: String,
+    enum: ['pg', 'food', 'fix', 'study', 'essentials', 'laundry', 'groceries', 'medical', 'stationery', 'salons', 'student_services'],
+    required: true
+  },
   type: { type: String, default: 'General' },
   area: { type: String, required: true },
   address: { type: String, required: true },

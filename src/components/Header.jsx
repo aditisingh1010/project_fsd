@@ -43,7 +43,12 @@ export default function Header({
 
         <div className="hidden lg:flex items-center gap-5">
           <button className={link} onClick={onOpenWeather}>
-            {weatherData ? `${Math.round(weatherData.temperature)}°` : '26°'}
+            {['live', 'cache', 'direct-client'].includes(weatherData?.source)
+              && weatherData?.temperature !== null
+              && weatherData?.temperature !== undefined
+              && Number.isFinite(Number(weatherData.temperature))
+              ? `${Math.round(weatherData.temperature)}°`
+              : 'Weather'}
           </button>
           <button className={link} onClick={onOpenTransit}>Metro</button>
           <Link to="/metro-live" className={link}>Metro status</Link>
