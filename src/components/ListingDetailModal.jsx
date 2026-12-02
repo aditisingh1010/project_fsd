@@ -176,7 +176,7 @@ export default function ListingDetailModal({ listing, onClose, onReviewAdded }) 
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
               >
-                <span>{placePage.hostname.endsWith('mappls.com') ? 'Place page' : 'Website'}</span>
+                <span>{placePage.hostname.endsWith('mappls.com') || placePage.hostname.endsWith('zomato.com') ? 'Place page' : 'Website'}</span>
               </a>
             )}
           </div>
