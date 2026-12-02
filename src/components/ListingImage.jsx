@@ -52,6 +52,7 @@ export default function ListingImage({ listing, className = '' }) {
         alt={`${listing.title} listing photo`}
         className="h-full w-full object-cover"
         loading="lazy"
+        referrerPolicy="no-referrer"
         onError={() => setFailedImage(image)}
       />
     </div>
