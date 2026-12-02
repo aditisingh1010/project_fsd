@@ -37,6 +37,9 @@ export const connectDB = async () => {
   const uri = process.env.MONGODB_URI;
 
   if (!uri) {
+    if (process.env.VERCEL === '1') {
+      throw new Error('MONGODB_URI is required for the Vercel deployment.');
+    }
     console.warn('⚠️  MONGODB_URI not provided in .env! Running in resilient Mock-Memory Mode with pre-seeded campus data.');
     return false;
   }
@@ -61,6 +64,11 @@ export const connectDB = async () => {
   } catch (error) {
     const safeMessage = String(error.message).replace(/\/\/[^@\s]+@/g, '//***@');
     console.error(`⚠️ MongoDB Atlas Connection Error: ${safeMessage}`);
+    if (process.env.VERCEL === '1') {
+      isMongoConnected = false;
+      await mongoose.disconnect().catch(() => {});
+      throw new Error(`MongoDB connection failed: ${safeMessage}`);
+    }
     console.log('🔄 Falling back to in-memory seed store. The API remains fully functional!');
     isMongoConnected = false;
     await mongoose.disconnect().catch(() => {});

@@ -64,7 +64,21 @@ Campus Scout is a peer-driven guide built on **honesty**:
 - **Backend**: Node.js, Express.js, JWT, bcryptjs, CORS
 - **Database**: MongoDB Atlas (with resilient in-memory dual-mode fallback)
 - **APIs**: Open-Meteo Meteorology API, BMRCL Purple Line transit engine
-- **Deployment**: Netlify (Frontend) + Render (Backend API)
+- **Deployment**: Vercel (React frontend and Express API)
+
+---
+
+## Deploy on Vercel
+
+Import the repository into Vercel using the repository root. Vercel builds the React app with `npm run build`, serves the `dist` output, rewrites client-side routes to `index.html`, and routes `/api/*` requests through the Express function in `api/[...path].js`.
+
+Configure these production environment variables in the Vercel project before deploying:
+
+- `MONGODB_URI`: MongoDB Atlas connection string. Vercel deployments refuse in-memory storage because function instances do not share persistent process memory.
+- `JWT_SECRET`: stable random secret of at least 32 bytes.
+- `METRO_TICKET_SECRET`: separate stable random secret of at least 32 bytes.
+
+The Vercel frontend uses the same-origin `/api` routes by default. Local development continues to use `http://localhost:5000`; other frontend hosts can set `VITE_API_BASE_URL` to their API origin.
 
 ---
 

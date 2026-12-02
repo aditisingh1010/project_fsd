@@ -2,8 +2,9 @@ import { initialListings, initialScams } from '../../server/data/seedData.js';
 import { compareQuotedPrice } from '../utils/priceLabel.js';
 import { buildMetroAnalyticsQuery } from '../utils/metroTravelAnalytics.js';
 
-// Base API configuration (Netlify / Render environment variable support)
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+// Vercel serves the API on the same origin; other hosts can set an API base URL.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+  ?? (import.meta.env.DEV ? 'http://localhost:5000' : '');
 
 // Helper for fetch with timeout
 async function fetchWithTimeout(url, options = {}, timeout = 6000) {
