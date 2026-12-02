@@ -21,8 +21,9 @@ app.use(cors({
 
 app.use(express.json());
 
-// Initialize Database connection (MongoDB Atlas with fallback)
-connectDB();
+// Initialize Database connection (MongoDB Atlas with fallback) before serving,
+// so a ticket bought in memory cannot later 404 once Atlas connects.
+await connectDB();
 
 // Root & Health Check Endpoint
 app.get('/api/health', (req, res) => {

@@ -81,7 +81,7 @@ export default function CampusMap({ listings = [], onSelectListing, userCoordina
       const lng = Number(item.coordinates?.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const words = { pg: 'PG', food: 'EAT', fix: 'FIX', study: 'STUDY', essentials: 'PRINT' };
+      const words = { pg: 'PG', food: 'EAT', fix: 'FIX', study: 'STUDY', essentials: 'PRINT', groceries: 'SHOP', travel: 'BUS' };
       const label = item.pinLabel || words[item.category] || 'PIN';
       const safe = (value) => String(value ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
       const priceText = priceLabel(item).main;

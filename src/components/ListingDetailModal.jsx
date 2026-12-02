@@ -18,6 +18,16 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { priceLabel } from '../utils/priceLabel.js';
 import ListingImage from './ListingImage.jsx';
 
+function externalPage(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export default function ListingDetailModal({ listing, onClose, onReviewAdded }) {
   const { user, isAuthenticated, savedListings, toggleSaveListing } = useAuth();
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -35,6 +45,7 @@ export default function ListingDetailModal({ listing, onClose, onReviewAdded }) 
   if (!listing) return null;
   const place = live || listing;
   const price = priceLabel(place);
+  const placePage = externalPage(place.website);
 
   const isSaved = savedListings.includes(listing.id || listing._id);
 
@@ -158,6 +169,16 @@ export default function ListingDetailModal({ listing, onClose, onReviewAdded }) 
               <Navigation className="w-3.5 h-3.5" />
               <span>Open in Google Maps</span>
             </a>
+            {placePage && (
+              <a
+                href={placePage.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
+              >
+                <span>{placePage.hostname.endsWith('mappls.com') ? 'Place page' : 'Website'}</span>
+              </a>
+            )}
           </div>
 
           {/* Campus Proximity Metrics */}

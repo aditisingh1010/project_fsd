@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, ArrowLeft, ArrowRight, BarChart3, Download, Route, Ticket } from 'lucide-react';
+import Header from '../components/Header.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import {
@@ -41,12 +42,12 @@ function formatWeek(value) {
 
 function StatusBadge({ status }) {
   const style = status === 'redeemed'
-    ? 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
+    ? 'border-2 border-ink text-ink dark:border-yell dark:text-yell'
     : status === 'expired'
-      ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+      ? 'border-2 border-red-700 text-red-700 dark:border-red-300 dark:text-red-300'
+      : 'border-2 border-ink bg-yell text-ink';
   return (
-    <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-extrabold uppercase ${style}`}>
+    <span className={`inline-flex px-2 py-1 text-[10px] font-extrabold uppercase ${style}`}>
       {status}
     </span>
   );
@@ -57,7 +58,7 @@ function MetricCard({ label, value, note, icon: Icon }) {
     <article className="border-2 border-ink bg-white p-4 shadow-sm dark:border-yell/40 dark:bg-[#1c0c16]">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-65">{label}</p>
-        <Icon className="h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" aria-hidden="true" />
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       </div>
       <p className="poster mt-3 text-2xl sm:text-3xl">{value}</p>
       <p className="mt-2 text-[10px] leading-relaxed opacity-65">{note}</p>
@@ -85,7 +86,7 @@ function TrendChart({ title, rows, valueKey, formatValue, formatLabel, emptyLabe
               </p>
               <div className="flex h-36 items-end justify-center border-b border-ink/15 dark:border-yell/20">
                 <div
-                  className="w-7 rounded-t bg-purple-700 dark:bg-purple-400"
+                  className="w-7 border-2 border-ink bg-yell"
                   style={{ height: `${bar.value > 0 ? Math.max(bar.heightPercent, 4) : 0}%` }}
                 />
               </div>
@@ -199,15 +200,9 @@ export default function MetroTravelAnalytics() {
   const weeklyTravelRows = data?.trends?.weeklyTravel || [];
 
   return (
-    <main className="min-h-screen bg-paper px-4 pb-12 pt-6 text-ink dark:bg-night dark:text-[#fff8ea]">
-      <div className="mx-auto max-w-7xl">
-        <header className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-4 dark:border-yell/40">
-          <Link to="/" className="font-extrabold">Campus Scout</Link>
-          <nav className="flex items-center gap-4 text-xs font-extrabold">
-            <Link to="/tickets" className="underline">My Tickets</Link>
-            <Link to="/" className="underline">Plan a metro journey</Link>
-          </nav>
-        </header>
+    <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-[#fff8ea]">
+      <Header forceSolid />
+      <main className="mx-auto max-w-7xl px-4 pb-16 pt-24">
 
         {!isAuthenticated && !authLoading ? (
           <section className="mx-auto max-w-lg border-2 border-ink p-7 text-center dark:border-yell/40">
@@ -226,8 +221,11 @@ export default function MetroTravelAnalytics() {
           <>
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-purple-700 dark:text-purple-300">Personal dashboard</p>
-                <h1 className="poster mt-1 text-4xl sm:text-5xl">Metro travel & analytics</h1>
+                <div className="flex flex-wrap gap-2">
+                  <span className="sticker">YOUR RIDES</span>
+                  <span className="border-2 border-ink px-2 py-1 text-[11px] font-extrabold tracking-wide dark:border-yell">SIMULATED FARE</span>
+                </div>
+                <h1 className="poster mt-3 text-5xl sm:text-6xl">Metro travel & analytics</h1>
                 <p className="mt-2 max-w-3xl text-xs leading-relaxed opacity-70">
                   Spending reflects successful Campus Scout wallet ticket purchases. Journey counts and distance include only tickets validated in Campus Scout’s simulated verifier—not BMRCL gate data.
                 </p>
@@ -236,7 +234,7 @@ export default function MetroTravelAnalytics() {
                 type="button"
                 onClick={handleExport}
                 disabled={exporting || history.totalRecords === 0}
-                className="inline-flex items-center gap-2 border-2 border-ink bg-yell px-4 py-3 text-xs font-extrabold text-ink disabled:cursor-not-allowed disabled:opacity-50 dark:border-yell/40"
+                className="inline-flex items-center gap-2 border-2 border-ink bg-yell px-4 py-3 text-xs font-extrabold text-ink disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 {exporting ? 'Preparing CSV…' : 'Export filtered CSV'}
@@ -286,7 +284,7 @@ export default function MetroTravelAnalytics() {
                   })}
                 </select>
               </label>
-              <button type="submit" className="border-2 border-ink bg-ink px-4 py-2.5 text-xs font-extrabold text-white dark:border-yell/40 dark:bg-yell dark:text-ink">
+              <button type="submit" className="border-2 border-ink bg-yell px-4 py-2.5 text-xs font-extrabold text-ink">
                 Apply filters
               </button>
               <button type="button" onClick={clearFilters} className="border-2 border-ink px-4 py-2.5 text-xs font-extrabold dark:border-yell/40">
@@ -299,6 +297,7 @@ export default function MetroTravelAnalytics() {
             {data && (
               <p className="mb-4 text-[10px] opacity-60">
                 Showing {history.totalRecords} ticket purchase{history.totalRecords === 1 ? '' : 's'} matching these filters.
+                {data.storageMode === 'memory' ? ' The campus database is offline, so only tickets bought on this running server are included.' : ''}
               </p>
             )}
 
@@ -395,7 +394,7 @@ export default function MetroTravelAnalytics() {
                     {data.frequentRoutes.map((route, index) => (
                       <li key={`${route.origin}-${route.destination}`} className="flex items-start justify-between gap-3 border-t border-ink/10 pt-3 first:border-0 first:pt-0 dark:border-yell/15">
                         <div>
-                          {index === 0 && <p className="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-purple-700 dark:text-purple-300">Most-used route</p>}
+                          {index === 0 && <p className="sticker mb-2 inline-block text-[9px]">Most-used route</p>}
                           <p className="text-sm font-extrabold"><RouteLabel route={route} /></p>
                           <p className="mt-1 text-[10px] opacity-60">{route.journeys} validated journey{route.journeys === 1 ? '' : 's'} · {route.passengers} passengers</p>
                         </div>
@@ -479,7 +478,7 @@ export default function MetroTravelAnalytics() {
             </p>
           </>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

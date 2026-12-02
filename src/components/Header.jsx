@@ -9,7 +9,8 @@ export default function Header({
   onOpenTransit,
   onOpenScams,
   onOpenSubmit,
-  weatherData = null
+  weatherData = null,
+  forceSolid = false
 }) {
   const { user, isAuthenticated, logout, savedListings } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -25,7 +26,7 @@ export default function Header({
   }, []);
 
   const link = 'bg-transparent border-0 font-semibold text-sm';
-  const bar = solid
+  const bar = forceSolid || solid
     ? 'bg-paper/95 text-ink border-ink dark:bg-night/95 dark:text-[#fff8ea] dark:border-yell/40'
     : 'bg-transparent text-white border-transparent';
 
@@ -42,20 +43,22 @@ export default function Header({
         </Link>
 
         <div className="hidden lg:flex items-center gap-5">
-          <button className={link} onClick={onOpenWeather}>
-            {['live', 'cache', 'direct-client'].includes(weatherData?.source)
-              && weatherData?.temperature !== null
-              && weatherData?.temperature !== undefined
-              && Number.isFinite(Number(weatherData.temperature))
-              ? `${Math.round(weatherData.temperature)}°`
-              : 'Weather'}
-          </button>
-          <button className={link} onClick={onOpenTransit}>Metro</button>
+          {onOpenWeather && (
+            <button className={link} onClick={onOpenWeather}>
+              {['live', 'cache', 'direct-client'].includes(weatherData?.source)
+                && weatherData?.temperature !== null
+                && weatherData?.temperature !== undefined
+                && Number.isFinite(Number(weatherData.temperature))
+                ? `${Math.round(weatherData.temperature)}°`
+                : 'Weather'}
+            </button>
+          )}
+          {onOpenTransit && <button className={link} onClick={onOpenTransit}>Metro</button>}
           <Link to="/metro-live" className={link}>Metro status</Link>
           {isAuthenticated && <Link to="/tickets" className={link}>My Tickets</Link>}
           {isAuthenticated && <Link to="/metro-analytics" className={link}>Travel analytics</Link>}
-          <button className={link} onClick={onOpenScams}>Scams</button>
-          <button className={link} onClick={onOpenSubmit}>Submit</button>
+          {onOpenScams && <button className={link} onClick={onOpenScams}>Scams</button>}
+          {onOpenSubmit && <button className={link} onClick={onOpenSubmit}>Submit</button>}
         </div>
 
         <div className="flex items-center gap-2">
@@ -121,15 +124,15 @@ export default function Header({
 
       {mobileMenuOpen && (
         <div className="lg:hidden grid grid-cols-2 gap-2 p-3 border-t-2 border-ink dark:border-yell/40 bg-paper dark:bg-night text-ink dark:text-[#fff8ea]">
-          <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenWeather)}>Weather</button>
-          <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenTransit)}>Metro & auto</button>
+          {onOpenWeather && <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenWeather)}>Weather</button>}
+          {onOpenTransit && <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenTransit)}>Metro & auto</button>}
           <Link to="/metro-live" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Metro live status</Link>
           {isAuthenticated && <Link to="/tickets" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">My Tickets</Link>}
           {isAuthenticated && <Link to="/metro-analytics" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Travel analytics</Link>}
           {user?.role === 'admin' && <Link to="/admin/metro-live" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Metro Live admin</Link>}
           {user?.role === 'admin' && <Link to="/admin/metro-tickets/verify" onClick={() => setMobileMenuOpen(false)} className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm">Verify tickets</Link>}
-          <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenScams)}>Scam ledger</button>
-          <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenSubmit)}>Submit a place</button>
+          {onOpenScams && <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenScams)}>Scam ledger</button>}
+          {onOpenSubmit && <button className="border-2 border-ink dark:border-yell/40 p-3 text-left font-extrabold text-sm" onClick={() => closeMobile(onOpenSubmit)}>Submit a place</button>}
         </div>
       )}
     </header>

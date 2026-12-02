@@ -1,4 +1,4 @@
-const quoted = new Set(['month', 'meal', 'service']);
+const quoted = new Set(['month', 'meal', 'service', 'two']);
 
 export function hasQuotedPrice(listing) {
   return quoted.has(listing?.pricePeriod);
@@ -13,6 +13,7 @@ export function priceLabel(listing) {
   if (period === 'month') return { main: `₹${amount}`, sub: '/mo' };
   if (period === 'meal') return { main: `₹${amount}`, sub: '/meal' };
   if (period === 'service') return { main: `₹${amount}`, sub: '' };
+  if (period === 'two') return { main: `₹${amount}`, sub: 'for two' };
   return { main: `₹${amount}`, sub: '' };
 }
 

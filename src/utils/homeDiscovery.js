@@ -11,7 +11,8 @@ const categoryDefinitions = [
   { id: 'medical', label: 'Medical stores' },
   { id: 'stationery', label: 'Stationery' },
   { id: 'salons', label: 'Salons' },
-  { id: 'student_services', label: 'Student services' }
+  { id: 'student_services', label: 'Student services' },
+  { id: 'travel', label: 'Travel' }
 ];
 
 function getListingText(listing) {
@@ -23,6 +24,7 @@ function getListingText(listing) {
     listing.description,
     listing.honestVerdict,
     listing.theCatch,
+    listing.website,
     ...(Array.isArray(listing.amenities) ? listing.amenities : [])
   ].filter(Boolean).join(' ').toLowerCase();
 }

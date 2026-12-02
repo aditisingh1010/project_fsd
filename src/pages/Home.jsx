@@ -112,7 +112,8 @@ export default function Home() {
     { id: 'Pattanagere', label: 'Pattanagere' },
     { id: 'Kengeri', label: 'Kengeri' },
     { id: 'RR Nagar', label: 'RR Nagar' },
-    { id: 'Banashankari', label: 'Banashankari' }
+    { id: 'Banashankari', label: 'Banashankari' },
+    { id: 'Global City', label: 'Global City' }
   ];
 
   return (
@@ -286,7 +287,7 @@ export default function Home() {
             </div>
             {selectedArea === 'all' && (
               <p className="text-xs font-semibold text-ink/70 dark:text-[#fff8ea]/70">
-                The opening frame is the campus gate. Kengeri, RR Nagar, and Banashankari each have their own chip.
+                The opening frame is the campus gate, including the Global City back-gate strip. Kengeri, RR Nagar, and Banashankari each have their own chip.
               </p>
             )}
             <CampusMap listings={listings} onSelectListing={(l) => setSelectedListing(l)} />

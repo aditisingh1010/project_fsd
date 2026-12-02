@@ -124,6 +124,10 @@ function getMemoryUser(userId) {
   return memoryStore.users.find(user => user.id === userId);
 }
 
+function sameOwner(storedUserId, requestUserId) {
+  return String(storedUserId) === String(requestUserId);
+}
+
 function getMemoryWalletBalance(user) {
   if (typeof user.walletBalancePaise !== 'number') {
     user.walletBalancePaise = OPENING_BALANCE_PAISE;
@@ -276,7 +280,7 @@ router.post('/', authMiddleware, async (req, res) => {
     const user = getMemoryUser(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found.' });
     const existing = memoryStore.metroTickets.find(ticket =>
-      ticket.userId === req.user.id && ticket.idempotencyKey === idempotencyKey
+      sameOwner(ticket.userId, req.user.id) && ticket.idempotencyKey === idempotencyKey
     );
     if (existing) {
       if (existing.purchaseRequestHash !== purchaseHash) {
@@ -334,7 +338,7 @@ router.post('/', authMiddleware, async (req, res) => {
       try {
         const duplicate = getDbStatus()
           ? await MetroTicket.findOne({ userId: req.user.id, idempotencyKey }).select('+purchaseRequestHash +qrNonce').lean()
-          : memoryStore.metroTickets.find(ticket => ticket.userId === req.user.id && ticket.idempotencyKey === idempotencyKey);
+          : memoryStore.metroTickets.find(ticket => sameOwner(ticket.userId, req.user.id) && ticket.idempotencyKey === idempotencyKey);
         if (duplicate?.purchaseRequestHash === purchaseHash) {
           const balancePaise = getDbStatus()
             ? await User.findById(req.user.id).select('walletBalancePaise').lean().then(account => account?.walletBalancePaise)
@@ -491,7 +495,7 @@ router.get('/', authMiddleware, async (req, res) => {
     }
 
     const tickets = memoryStore.metroTickets
-      .filter(ticket => ticket.userId === req.user.id)
+      .filter(ticket => sameOwner(ticket.userId, req.user.id))
       .sort((a, b) => new Date(b.purchasedAt) - new Date(a.purchasedAt));
     for (const ticket of tickets) {
       if (ticket.status === 'active' && new Date(ticket.expiresAt) <= now) ticket.status = 'expired';
@@ -503,7 +507,7 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/:ticketId/status', authMiddleware, async (req, res) => {
+router.get('/:ticketId(CSM-[A-F0-9]{20})/status', authMiddleware, async (req, res) => {
   try {
     const now = new Date();
     let ticket;
@@ -519,7 +523,7 @@ router.get('/:ticketId/status', authMiddleware, async (req, res) => {
       }
     } else {
       ticket = memoryStore.metroTickets.find(item =>
-        item.ticketId === req.params.ticketId && item.userId === req.user.id
+        item.ticketId === req.params.ticketId && sameOwner(item.userId, req.user.id)
       );
       if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
       if (ticket.status === 'active' && new Date(ticket.expiresAt) <= now) ticket.status = 'expired';
@@ -531,7 +535,7 @@ router.get('/:ticketId/status', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/:ticketId', authMiddleware, async (req, res) => {
+router.get('/:ticketId(CSM-[A-F0-9]{20})', authMiddleware, async (req, res) => {
   try {
     const secret = getMetroTicketSecret();
     const ticket = getDbStatus()
@@ -539,7 +543,7 @@ router.get('/:ticketId', authMiddleware, async (req, res) => {
         .select('+qrNonce')
         .lean()
       : memoryStore.metroTickets.find(item =>
-        item.ticketId === req.params.ticketId && item.userId === req.user.id
+        item.ticketId === req.params.ticketId && sameOwner(item.userId, req.user.id)
       );
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
     if (ticket.status === 'active' && new Date(ticket.expiresAt) <= new Date()) {
@@ -636,7 +640,7 @@ router.post('/verify', authMiddleware, requireAdmin, async (req, res) => {
     }
 
     const ticket = memoryStore.metroTickets.find(item =>
-      item.ticketId === claims.ticketId && item.userId === claims.sub
+      item.ticketId === claims.ticketId && sameOwner(item.userId, claims.sub)
     );
     if (!ticket || ticket.qrNonce !== claims.nonce) {
       return res.status(404).json({ message: 'Ticket QR does not match an issued ticket.' });

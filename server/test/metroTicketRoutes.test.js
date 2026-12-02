@@ -115,6 +115,21 @@ test('metro tickets use server fares, debit once, and validate atomically', asyn
   await t.test('ticket reads are restricted to their owner', async () => {
     const response = await request(`/api/tickets/${issuedTicket.ticketId}`, { token: otherStudentToken });
     assert.equal(response.response.status, 404);
+    assert.equal(response.body.message, 'Ticket not found.');
+  });
+
+  await t.test('the owner can open a ticket that analytics lists', async () => {
+    const analytics = await request('/api/tickets/analytics');
+    assert.equal(analytics.response.status, 200);
+    const ticketId = analytics.body.history.records[0].ticketId;
+    const stored = memoryStore.metroTickets.find(ticket => ticket.ticketId === ticketId);
+    const originalUserId = stored.userId;
+    stored.userId = Object(originalUserId);
+    const opened = await request(`/api/tickets/${ticketId}`);
+    stored.userId = originalUserId;
+    assert.equal(opened.response.status, 200);
+    assert.equal(opened.body.ticketId, ticketId);
+    assert.notEqual(opened.body.message, 'Ticket not found.');
   });
 
   await t.test('insufficient wallet balance creates no ticket or debit', async () => {

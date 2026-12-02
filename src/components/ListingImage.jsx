@@ -1,4 +1,4 @@
-import { BedDouble, BookOpen, BriefcaseBusiness, Pill, Printer, Scissors, Shirt, ShoppingBasket, Utensils, Wrench } from 'lucide-react';
+import { BedDouble, BookOpen, BriefcaseBusiness, Bus, Pill, Printer, Scissors, Shirt, ShoppingBasket, Utensils, Wrench } from 'lucide-react';
 import { useState } from 'react';
 
 const categoryIllustrations = {
@@ -12,7 +12,8 @@ const categoryIllustrations = {
   medical: { Icon: Pill, label: 'Medical store', style: 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-100' },
   stationery: { Icon: Printer, label: 'Stationery', style: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100' },
   salons: { Icon: Scissors, label: 'Salon', style: 'bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-100' },
-  student_services: { Icon: BriefcaseBusiness, label: 'Student services', style: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100' }
+  student_services: { Icon: BriefcaseBusiness, label: 'Student services', style: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100' },
+  travel: { Icon: Bus, label: 'Travel', style: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100' }
 };
 
 function isIllustrativeImage(image) {

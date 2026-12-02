@@ -76,7 +76,8 @@ export const api = {
           i.title.toLowerCase().includes(s) ||
           i.description.toLowerCase().includes(s) ||
           i.theCatch.toLowerCase().includes(s) ||
-          i.honestVerdict.toLowerCase().includes(s)
+          i.honestVerdict.toLowerCase().includes(s) ||
+          (i.website || '').toLowerCase().includes(s)
         );
       }
       if (params.sort === 'price-low') filtered.sort((a, b) => compareQuotedPrice(a, b, 1));

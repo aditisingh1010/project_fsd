@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import Listing from './models/Listing.js';
@@ -24,6 +25,14 @@ export const memoryStore = {
   metroDisruptionReports: []
 };
 
+function isSrvLookupError(error) {
+  return /querySrv|ECONNREFUSED _mongodb\._tcp|ENOTFOUND/i.test(String(error && error.message));
+}
+
+async function openAtlas(uri) {
+  return mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+}
+
 export const connectDB = async () => {
   const uri = process.env.MONGODB_URI;
 
@@ -33,9 +42,16 @@ export const connectDB = async () => {
   }
 
   try {
-    const conn = await mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 5000,
-    });
+    let conn;
+    try {
+      conn = await openAtlas(uri);
+    } catch (error) {
+      if (!isSrvLookupError(error)) throw error;
+      console.warn('Atlas SRV lookup failed. Retrying through public DNS.');
+      await mongoose.disconnect().catch(() => {});
+      dns.setServers(['1.1.1.1', '8.8.8.8']);
+      conn = await openAtlas(uri);
+    }
     isMongoConnected = true;
     console.log(`✅ MongoDB Atlas Connected: ${conn.connection.host}`);
 
@@ -43,9 +59,11 @@ export const connectDB = async () => {
     await ensureDemoUser();
     return true;
   } catch (error) {
-    console.error(`⚠️ MongoDB Atlas Connection Error: ${error.message}`);
+    const safeMessage = String(error.message).replace(/\/\/[^@\s]+@/g, '//***@');
+    console.error(`⚠️ MongoDB Atlas Connection Error: ${safeMessage}`);
     console.log('🔄 Falling back to in-memory seed store. The API remains fully functional!');
     isMongoConnected = false;
+    await mongoose.disconnect().catch(() => {});
     return false;
   }
 };

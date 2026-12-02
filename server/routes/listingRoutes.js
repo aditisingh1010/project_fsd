@@ -59,7 +59,8 @@ router.get('/', async (req, res) => {
           { address: regex },
           { honestVerdict: regex },
           { theCatch: regex },
-          { amenities: regex }
+          { amenities: regex },
+          { website: regex }
         ];
       }
 
@@ -93,6 +94,7 @@ router.get('/', async (req, res) => {
           item.address?.toLowerCase().includes(term) ||
           item.honestVerdict?.toLowerCase().includes(term) ||
           item.theCatch?.toLowerCase().includes(term) ||
+          item.website?.toLowerCase().includes(term) ||
           item.amenities?.some(a => a.toLowerCase().includes(term))
         );
       }

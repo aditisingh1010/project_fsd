@@ -124,6 +124,7 @@ export default function SubmitListingModal({ isOpen, onClose, onListingCreated }
                   <option value="stationery">Stationery</option>
                   <option value="salons">Salons</option>
                   <option value="student_services">Student services</option>
+                  <option value="travel">Travel</option>
                 </select>
               </div>
 
@@ -141,6 +142,7 @@ export default function SubmitListingModal({ isOpen, onClose, onListingCreated }
                   <option value="Kengeri">Kengeri</option>
                   <option value="RR Nagar">RR Nagar</option>
                   <option value="Banashankari">Banashankari</option>
+                  <option value="Global City">Global City</option>
                   <option value="Mysore Road">Mysore Road</option>
                 </select>
               </div>

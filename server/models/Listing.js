@@ -5,7 +5,7 @@ const listingSchema = new mongoose.Schema({
   title: { type: String, required: true },
   category: {
     type: String,
-    enum: ['pg', 'food', 'fix', 'study', 'essentials', 'laundry', 'groceries', 'medical', 'stationery', 'salons', 'student_services'],
+    enum: ['pg', 'food', 'fix', 'study', 'essentials', 'laundry', 'groceries', 'medical', 'stationery', 'salons', 'student_services', 'travel'],
     required: true
   },
   type: { type: String, default: 'General' },
@@ -25,6 +25,7 @@ const listingSchema = new mongoose.Schema({
   amenities: [{ type: String }],
   contactPhone: { type: String, default: '' },
   whatsapp: { type: String, default: '' },
+  website: { type: String, default: '' },
   coordinates: {
     lat: { type: Number, default: 12.9238 },
     lng: { type: Number, default: 77.4987 }

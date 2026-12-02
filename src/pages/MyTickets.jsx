@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowLeft, Ticket } from 'lucide-react';
+import Header from '../components/Header.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
@@ -16,13 +17,13 @@ const formatDate = value => new Date(value).toLocaleString('en-IN', {
 });
 
 function StatusBadge({ status }) {
-  const styles = {
-    active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-    redeemed: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-    expired: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-  };
+  const style = status === 'redeemed'
+    ? 'border-2 border-current'
+    : status === 'expired'
+      ? 'border-2 border-red-700 text-red-700 dark:border-red-300 dark:text-red-300'
+      : 'border-2 border-ink bg-yell text-ink';
   return (
-    <span className={`inline-flex px-2 py-1 text-[10px] font-extrabold uppercase ${styles[status] || styles.expired}`}>
+    <span className={`inline-flex px-2 py-1 text-[10px] font-extrabold uppercase ${style}`}>
       {status}
     </span>
   );
@@ -31,7 +32,7 @@ function StatusBadge({ status }) {
 function TicketDetails({ ticket }) {
   return (
     <article className="w-full max-w-2xl overflow-hidden border-2 border-ink bg-white text-ink shadow-xl dark:border-yell/40 dark:bg-[#1c0c16] dark:text-[#fff8ea]">
-      <div className="bg-purple-800 p-5 text-white">
+      <div className="bg-ink p-5 text-[#fff6e4]">
         <p className="text-[11px] font-extrabold uppercase tracking-[0.2em]">Campus Scout · Simulated Metro Ticket</p>
         <div className="mt-3 flex items-start justify-between gap-3">
           <div>
@@ -92,7 +93,7 @@ function TicketDetails({ ticket }) {
         </div>
       </div>
 
-      <p className="border-t border-ink/15 bg-amber-50 p-4 text-[11px] text-amber-950 dark:border-yell/20 dark:bg-amber-950/30 dark:text-amber-100">
+      <p className="catch-mark border-t-2 border-ink">
         Demonstration only. This Campus Scout ticket is not issued by BMRCL and is not accepted at actual Namma Metro gates.
       </p>
     </article>
@@ -145,15 +146,9 @@ export default function MyTickets() {
   const tickets = hasCurrentResponse ? responseState.tickets : [];
 
   return (
-    <main className="min-h-screen bg-paper px-4 pb-12 pt-8 text-ink dark:bg-night dark:text-[#fff8ea]">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex items-center justify-between gap-4 border-b-2 border-ink pb-4 dark:border-yell/40">
-          <Link to="/" className="font-extrabold">Campus Scout</Link>
-          <nav className="flex items-center gap-4 text-xs font-extrabold">
-            <Link to="/tickets" className="underline">My Tickets</Link>
-            <Link to="/metro-analytics" className="underline">Travel analytics</Link>
-          </nav>
-        </header>
+    <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-[#fff8ea]">
+      <Header forceSolid />
+      <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">
 
         {!isAuthenticated && !authLoading ? (
           <section className="mx-auto max-w-lg border-2 border-ink p-6 text-center dark:border-yell/40">
@@ -177,8 +172,8 @@ export default function MyTickets() {
         ) : (
           <section>
             <div className="mb-6">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-purple-700 dark:text-purple-300">Campus Scout Wallet</p>
-              <h1 className="poster mt-1 text-4xl">My Tickets</h1>
+              <span className="sticker">WALLET</span>
+              <h1 className="poster mt-3 text-5xl">My Tickets</h1>
             </div>
             {tickets.length === 0 ? (
               <div className="border-2 border-dashed border-ink/30 p-10 text-center dark:border-yell/30">
@@ -213,7 +208,7 @@ export default function MyTickets() {
             )}
           </section>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
