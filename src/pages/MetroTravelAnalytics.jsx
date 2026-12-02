@@ -219,7 +219,7 @@ export default function MetroTravelAnalytics() {
           </section>
         ) : (
           <>
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink pb-5 dark:border-yell/40">
               <div>
                 <div className="flex flex-wrap gap-2">
                   <span className="sticker">YOUR RIDES</span>

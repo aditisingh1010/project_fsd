@@ -221,6 +221,19 @@ test('metro tickets use server fares, debit once, and validate atomically', asyn
     assert.equal(allHistory.body.monthlySummary.purchaseCount, 2);
     assert.equal(allHistory.body.history.totalRecords, 2);
 
+    const historyTicket = allHistory.body.history.records.find(
+      ticket => ticket.ticketId === issuedTicket.ticketId
+    );
+    assert.ok(historyTicket, 'analytics history must contain the purchased ticket ID');
+    const ticketDetails = await request(`/api/tickets/${encodeURIComponent(historyTicket.ticketId)}`);
+    assert.equal(ticketDetails.response.status, 200);
+    assert.equal(ticketDetails.body.ticketId, historyTicket.ticketId);
+
+    const privateTicket = await request(`/api/tickets/${encodeURIComponent(historyTicket.ticketId)}`, {
+      token: otherStudentToken
+    });
+    assert.equal(privateTicket.response.status, 404);
+
     const route = encodeURIComponent(JSON.stringify(['Pattanagere', 'MG Road']));
     const filtered = await request(`/api/tickets/analytics?route=${route}`);
     assert.equal(filtered.body.history.totalRecords, 1);
