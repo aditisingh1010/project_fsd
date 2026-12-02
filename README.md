@@ -78,23 +78,19 @@ Configure these production environment variables in the Vercel project before de
 - `JWT_SECRET`: stable random secret of at least 32 bytes.
 - `METRO_TICKET_SECRET`: separate stable random secret of at least 32 bytes.
 
-The Vercel frontend uses the same-origin `/api` routes by default. Local development continues to use `http://localhost:5000`; other frontend hosts can set `VITE_API_BASE_URL` to their API origin.
+The frontend uses same-origin `/api` routes by default. Local Vite proxies `/api` to the Express server on port 5000; other frontend hosts can set `VITE_API_BASE_URL` to their API origin.
 
 ---
 
 ## 💻 Quick Start (Local Run)
 
-### 1. Start the Backend API (Port 5000)
-```bash
-npm run server
-```
-*Health check available at [http://localhost:5000/api/health](http://localhost:5000/api/health)*
-
-### 2. Start the Frontend Client (Port 5173)
+Start the backend API and frontend together:
 ```bash
 npm run dev
 ```
+
 *Open [http://localhost:5173](http://localhost:5173) in your browser.*
+*Health check available at [http://localhost:5173/api/health](http://localhost:5173/api/health)*
 
 ### Metro configuration and tests
 

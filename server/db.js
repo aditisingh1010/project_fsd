@@ -41,6 +41,7 @@ export const connectDB = async () => {
       throw new Error('MONGODB_URI is required for the Vercel deployment.');
     }
     console.warn('⚠️  MONGODB_URI not provided in .env! Running in resilient Mock-Memory Mode with pre-seeded campus data.');
+    await ensureMemoryDemoUser();
     return false;
   }
 
@@ -72,6 +73,7 @@ export const connectDB = async () => {
     console.log('🔄 Falling back to in-memory seed store. The API remains fully functional!');
     isMongoConnected = false;
     await mongoose.disconnect().catch(() => {});
+    await ensureMemoryDemoUser();
     return false;
   }
 };
@@ -153,4 +155,29 @@ async function ensureDemoUser() {
     await session.endSession();
   }
   console.log('✅ Demo scout account saved in Atlas.');
+}
+
+async function ensureMemoryDemoUser() {
+  const existing = memoryStore.users.find(user => user.email === DEMO_EMAIL);
+  if (existing) return;
+
+  const id = 'demo-scout';
+  memoryStore.users.push({
+    id,
+    name: 'Demo Scout',
+    email: DEMO_EMAIL,
+    password: await bcrypt.hash(DEMO_PASSWORD, 10),
+    campus: 'RV University / Mysore Road',
+    savedListings: [],
+    role: 'student',
+    walletBalancePaise: 10000
+  });
+  memoryStore.walletTransactions.push({
+    userId: id,
+    kind: 'opening_credit',
+    amountPaise: 10000,
+    balanceAfterPaise: 10000,
+    idempotencyKey: `opening:${id}`,
+    createdAt: new Date()
+  });
 }

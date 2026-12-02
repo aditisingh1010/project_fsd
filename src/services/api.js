@@ -2,9 +2,8 @@ import { initialListings, initialScams } from '../../server/data/seedData.js';
 import { compareQuotedPrice } from '../utils/priceLabel.js';
 import { buildMetroAnalyticsQuery } from '../utils/metroTravelAnalytics.js';
 
-// Vercel serves the API on the same origin; other hosts can set an API base URL.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
-  ?? (import.meta.env.DEV ? 'http://localhost:5000' : '');
+// Local Vite proxies /api to Express; deployments can override the API origin.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
 // Helper for fetch with timeout
 async function fetchWithTimeout(url, options = {}, timeout = 6000) {
